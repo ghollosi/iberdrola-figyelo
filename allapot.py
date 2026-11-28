@@ -33,7 +33,7 @@ TARGETS = [
     ("Racó de Loix egészségház", 38.5374321, -0.1069748, "Benidorm", None),
     ("Calle Tomás Ortuño 80", 38.5403412, -0.1312285, "Benidorm", None),
     ("Avenida de Uruguay 1", 38.5391511, -0.1493884, "Benidorm", None),
-    ("La Cala – Iberdrola", 38.5318699, -0.1761333, "Villajoyosa · ingyenesség bizonytalan", None),
+    ("Ford Benidorm – Iberdrola (La Cala)", 38.5318699, -0.1761333, "Villajoyosa · ingyenesség bizonytalan", None),
 ]
 BOX = 0.004        # keresési négyzet fele, fok (~400 m)
 MAX_DIST_M = 250   # ennél messzebbi töltőt nem tekintünk azonosnak
