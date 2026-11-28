@@ -156,10 +156,10 @@ EMOJI = {"szabad": "🟢", "foglalt": "🔴", "nem működik": "🟠",
 
 PAGE = """<!DOCTYPE html>
 <html lang="hu"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Töltők">
 <meta name="theme-color" content="#0f1a14">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -170,7 +170,7 @@ PAGE = """<!DOCTYPE html>
 :root{--f:-apple-system,system-ui,sans-serif;--bg:#0f1a14;--card:#18251d;--ink:#eef3ef;--mute:#9fb3a6;--free:#22b455;--busy:#e5484d;--out:#f5a524;--none:#6b7a70}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f);padding-bottom:env(safe-area-inset-bottom)}
-header{padding:calc(env(safe-area-inset-top) + 14px) 16px 10px;display:flex;align-items:flex-end;gap:12px}
+header{padding:16px 16px 10px;display:flex;align-items:flex-end;gap:12px}
 header h1{margin:0;font-size:22px;letter-spacing:-.01em}
 header p{margin:2px 0 0;font-size:13px;color:var(--mute)}
 header button{margin-left:auto;background:var(--card);color:var(--ink);border:0;border-radius:22px;height:40px;padding:0 16px;font:600 15px var(--f)}
@@ -207,7 +207,7 @@ document.getElementById('list').innerHTML = D.slice(1).map(r =>
   '<li><span class="dot" style="background:' + r.szin + '">' + esc(cnt(r)) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(lbl(r)) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '">Navigáció</a></li>').join('');
 if (window.L) {
 const map = L.map('map', {zoomControl: false});
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom: 19, attribution: '© OpenStreetMap, © CARTO'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
 const pts = [];
 D.forEach(r => {
   const icon = L.divIcon({className: '', html: '<div class="pin" style="background:' + r.szin + '">' + esc(r.osszes ? r.szabad : '?') + '</div>', iconSize: [32, 32], iconAnchor: [16, 16]});
