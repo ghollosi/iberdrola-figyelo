@@ -23,8 +23,8 @@ from zoneinfo import ZoneInfo
 # ---------------------------------------------------------------- beállítások
 NAME_FILTER = os.environ.get("NAME_FILTER", "CRISTO DEL MAR")
 CUPR_IDS = [int(x) for x in os.environ.get("CUPR_IDS", "").split(",") if x.strip()]
-CENTER_LAT = float(os.environ.get("CENTER_LAT", "38.7945"))
-CENTER_LON = float(os.environ.get("CENTER_LON", "0.1830"))
+CENTER_LAT = float(os.environ.get("CENTER_LAT", "38.7951"))
+CENTER_LON = float(os.environ.get("CENTER_LON", "0.1792"))
 SEARCH_RADIUS = float(os.environ.get("SEARCH_RADIUS", "0.03"))  # fok, ~3 km
 
 LOOP_MINUTES = float(os.environ.get("LOOP_MINUTES", "14"))
