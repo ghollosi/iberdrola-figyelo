@@ -40,5 +40,5 @@ jobs:
                      commit -qm "Állapot $(TZ=Europe/Madrid date +%H:%M)" \
                 && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" allapot)
             fi
-            if [ "$i" -lt 3 ]; then sleep 290; fi
+            if [ "$i" -lt 2 ]; then sleep 420; fi
           done
