@@ -30,7 +30,7 @@ TARGETS = [
     ("Parking Plaça de la Constitució", 38.7897733, 0.1609423, "Jávea · parkolás fizetős", None),
     ("Plaza Virgen del Carmen", 38.68893, 0.135491, "Moraira", None),
     ("Hotel Swiss Moraira (Tesla)", 38.6929376, 0.1101466, "Moraira · valószínűleg csak vendégeknek", None),
-    ("Racó de Loix egészségház", 38.5401903, -0.1072032, "Benidorm", None),
+    ("Racó de Loix egészségház", 38.5374321, -0.1069748, "Benidorm", None),
     ("Calle Tomás Ortuño 80", 38.5403412, -0.1312285, "Benidorm", None),
     ("Avenida de Uruguay 1", 38.5391511, -0.1493884, "Benidorm", None),
     ("La Cala – Iberdrola", 38.5318699, -0.1761333, "Villajoyosa · ingyenesség bizonytalan", None),
