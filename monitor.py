@@ -38,7 +38,6 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 STATE_FILE = os.environ.get("STATE_FILE", "state/state.json")
 APP_VERSION = os.environ.get("IBERDROLA_APP_VERSION", "4.36.7")
-EVA = "https://eva.iberdrola.com/vecomges/api/appchargepoint"
 WEB = "https://www.iberdrola.es/o/webclipb/iberdrola/puntosrecargacontroller"
 DEVICE_ID = os.environ.get("DEVICE_ID") or secrets.token_hex(8)
 
@@ -61,25 +60,6 @@ def post_json(url, payload, headers, timeout=20):
         return json.loads(r.read().decode("utf-8"))
 
 
-def app_headers():
-    return {
-        "Content-Type": "application/json; charset=UTF-8",
-        "Accept": "application/json",
-        "Accept-Language": "es-ES",
-        "Authorization": "",
-        "versionApp": f"ANDROID-{APP_VERSION}",
-        "Plataforma": "Android",
-        "societyId": "1",
-        "deviceid": DEVICE_ID,
-        "deviceModel": "samsung-o1s-SM-G991B",
-        "c-rid": "-".join(secrets.token_hex(n) for n in (3, 2, 2, 2, 5)),
-        "darkMode": "0",
-        "numLat": str(CENTER_LAT),
-        "numLon": str(CENTER_LON),
-        "User-Agent": f"Iberdrola/{APP_VERSION}/Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B)",
-    }
-
-
 def web_headers():
     return {
         "Content-Type": "application/json; charset=UTF-8",
@@ -92,63 +72,75 @@ def web_headers():
 
 
 # ---------------------------------------------------------------- Iberdrola
+def list_web():
+    """iberdrola.es: töltőpontok listája a középpont körüli téglalapban."""
+    payload = {"dto": {
+        "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
+        "advantageous": False, "connectorsType": [], "loadSpeed": [],
+        "latitudeMax": CENTER_LAT + SEARCH_RADIUS, "latitudeMin": CENTER_LAT - SEARCH_RADIUS,
+        "longitudeMax": CENTER_LON + SEARCH_RADIUS, "longitudeMin": CENTER_LON - SEARCH_RADIUS,
+    }, "language": "es"}
+    data = post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers())
+    return data.get("entidad") or []
+
+
+def cp_name(cp):
+    return (cp.get("locationData") or {}).get("cuprName") or cp.get("cuprName") or ""
+
+
+def cp_cupr(cp):
+    return (cp.get("locationData") or {}).get("cuprId") or cp.get("cuprId")
+
+
 def find_cupr_ids():
     """Megkeresi a NAME_FILTER-re illő töltőpontokat a középpont körül."""
-    payload = {
-        "advantageous": False, "chargePointTypesCodes": [], "connectorsType": [],
-        "favoriteInd": None, "loadSpeed": [], "socketStatus": [],
-        "latitudeMin": CENTER_LAT - SEARCH_RADIUS, "latitudeMax": CENTER_LAT + SEARCH_RADIUS,
-        "longitudeMin": CENTER_LON - SEARCH_RADIUS, "longitudeMax": CENTER_LON + SEARCH_RADIUS,
-        "parkingRestrictionsList": [], "tagIds": [], "chargerOperator": [], "sites": [],
-    }
-    data = post_json(f"{EVA}/listChargePoints", payload, app_headers())
-    items = data if isinstance(data, list) else data.get("entidad") or data.get("data") or []
+    items = list_web()
     log(f"{len(items)} töltőpont a környéken:")
+    if items:
+        log(f"   (mezők: {sorted(items[0].keys())})")
     found = []
-    for it in items:
-        loc = it.get("locationData", {})
-        name, cid = loc.get("cuprName", ""), loc.get("cuprId")
-        status = (it.get("cpStatus") or {}).get("statusCode", "?")
-        log(f"   cuprId={str(cid):<8} {status:<12} {name}")
-        if norm(NAME_FILTER) in norm(name):
+    for cp in items:
+        cid, name = cp_cupr(cp), cp_name(cp)
+        status = (cp.get("cpStatus") or {}).get("statusCode", "?")
+        log(f"   cuprId={str(cid):<8} cpId={str(cp.get('cpId')):<8} {status:<12} {name}")
+        if norm(NAME_FILTER) in norm(name) and cid not in [c for c, _ in found]:
             found.append((cid, name))
     return found
 
 
-def socket_status_eva(cupr_ids):
-    data = post_json(f"{EVA}/getChargePoint", {"cuprId": cupr_ids}, app_headers())
-    items = data if isinstance(data, list) else data.get("entidad") or []
-    out = []
-    for cp in items:
-        name = cp.get("locationData", {}).get("cuprName", "")
-        for ls in cp.get("logicalSocket", []):
-            for ps in ls.get("physicalSocket", []):
-                out.append((name, ps.get("physicalSocketCode"),
-                            (ps.get("status") or {}).get("statusCode", "UNKNOWN")))
-    return out
-
-
 def socket_status_web(cupr_ids):
+    """iberdrola.es: csatlakozónkénti állapot cuprId alapján."""
     data = post_json(f"{WEB}/getDatosPuntoRecarga",
                      {"dto": {"cuprId": cupr_ids}, "language": "es"}, web_headers())
     out = []
     for cp in data.get("entidad", []):
-        name = cp.get("locationData", {}).get("cuprName", "")
+        name = cp_name(cp)
         for ls in cp.get("logicalSocket", []):
             code = (ls.get("physicalSocket") or [{}])[0].get("physicalSocketCode")
-            out.append((name, code, (ls.get("status") or {}).get("statusCode", "UNKNOWN")))
+            st = (ls.get("status") or {}).get("statusCode", "UNKNOWN")
+            out.append((name, code, st))
+    return out
+
+
+def socket_status_list(cupr_ids):
+    """Tartalék: a lista végpont töltőoszlop-szintű állapota."""
+    out = []
+    for cp in list_web():
+        if cp_cupr(cp) in cupr_ids:
+            out.append((cp_name(cp), cp.get("cpId"),
+                        (cp.get("cpStatus") or {}).get("statusCode", "UNKNOWN")))
     return out
 
 
 def socket_status(cupr_ids):
     try:
-        res = socket_status_eva(cupr_ids)
+        res = socket_status_web(cupr_ids)
         if res:
             return res
-        log("App-API üres választ adott, próbálom a webes végpontot…")
+        log("Részletes végpont üres választ adott, tartalék: lista végpont")
     except Exception as e:  # noqa: BLE001
-        log(f"App-API hiba: {e} – próbálom a webes végpontot…")
-    return socket_status_web(cupr_ids)
+        log(f"Részletes végpont hiba: {e} – tartalék: lista végpont")
+    return socket_status_list(cupr_ids)
 
 
 # ---------------------------------------------------------------- értesítés

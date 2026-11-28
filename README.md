@@ -3,7 +3,7 @@
 Push-értesítést küld, amikor a **Parking Santísimo Cristo del Mar** (Xàbia, kikötő) Iberdrola töltőpontján 0 szabad helyről legalább 1 szabad lesz.
 
 ## Hogyan működik
-- GitHub Actions 15 percenként indítja, egy futás ~14 percig **percenként** kérdezi le az Iberdrola app-API-ját (tartalék: iberdrola.es webes végpont).
+- GitHub Actions 15 percenként indítja, egy futás ~14 percig **percenként** kérdezi le az iberdrola.es webes végpontját (tartalék: a térkép-lista végpont).
 - Csak akkor szól, amikor a „tele” állapot megszűnik (nem spammel, amíg szabad marad).
 - Csendes időszak: 23:00–07:00 (Madrid) – állítható: `ACTIVE_HOURS` a `.github/workflows/monitor.yml`-ben (`""` = egész nap).
 
