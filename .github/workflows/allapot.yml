@@ -1,0 +1,44 @@
+name: Töltők állapota (térkép)
+
+# 15 percenként indul, és ~5 percenként frissíti az "allapot" ágon
+# a táblázatot (README.md) és a térképet (allapot.geojson).
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: "Részletes napló"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: allapot
+  cancel-in-progress: false
+
+jobs:
+  allapot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Állapot lekérdezése és feltöltése
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for i in 1 2 3; do
+            rm -rf out
+            python3 allapot.py ${{ inputs.debug && '--debug' || '' }} || true
+            if [ -f out/README.md ]; then
+              (cd out && git init -q -b allapot \
+                && git add -A \
+                && git -c user.name="allapot-bot" -c user.email="allapot-bot@users.noreply.github.com" \
+                     commit -qm "Állapot $(TZ=Europe/Madrid date +%H:%M)" \
+                && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" allapot)
+            fi
+            [ "$i" -lt 3 ] && sleep 290
+          done
