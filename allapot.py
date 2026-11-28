@@ -171,7 +171,7 @@ li b{display:block}li small{color:#555}li a{margin-left:auto;white-space:nowrap;
 .legend{font-size:13px;color:#444;padding:0 16px}
 .pin{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0006;color:#fff;font:700 12px system-ui;display:grid;place-items:center}
 </style></head><body>
-<header><h1>⚡ Ingyenes töltők – élő állapot</h1><p>Frissítve: __TIME__ · az oldal 5 percenként magától frissül</p></header>
+<header><h1>⚡ Ingyenes töltők – élő állapot</h1><p>Frissítve: __TIME__ · az oldal 5 percenként magától újratölt</p></header>
 <div id="map"></div>
 <p class="legend">🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · ⚪ nincs élő adat</p>
 <ul id="list"></ul>
@@ -231,7 +231,7 @@ def main():
     lines = [
         "# ⚡ Ingyenes töltők – élő állapot",
         "",
-        f"**Frissítve: {now:%Y.%m.%d. %H:%M}** (spanyol idő) · kb. 5 percenként frissül",
+        f"**Frissítve: {now:%Y.%m.%d. %H:%M}** (spanyol idő) · kb. 7 percenként frissül",
         "",
         f"🗺️ **[Színes térkép](https://{REPO.split('/')[0]}.github.io/{REPO.split('/')[1]}/)**",
         "",

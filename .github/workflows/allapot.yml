@@ -1,6 +1,6 @@
 name: Töltők állapota (térkép)
 
-# 15 percenként indul, és ~5 percenként frissíti az "allapot" ágon
+# 15 percenként indul, és ~7 percenként frissíti az "allapot" ágon
 # a táblázatot (README.md) és a térképet (allapot.geojson).
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for i in 1 2 3; do
+          for i in 1 2; do
             rm -rf out
             python3 allapot.py ${{ inputs.debug && '--debug' || '' }} || true
             if [ -f out/README.md ]; then
