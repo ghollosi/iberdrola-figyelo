@@ -1,0 +1,50 @@
+name: Iberdrola töltő figyelő
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # 15 percenként indul, és ~14 percig percenként figyel
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Teszt-értesítés küldése indításkor"
+        type: boolean
+        default: true
+
+concurrency:
+  group: iberdrola-monitor
+  cancel-in-progress: false
+
+env:
+  NTFY_TOPIC: gabor-javea-toltes-a1693031
+  NAME_FILTER: CRISTO DEL MAR
+  ACTIVE_HOURS: "07-23"
+  POLL_SECONDS: "60"
+  LOOP_MINUTES: "14"
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Előző állapot betöltése
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+
+      - name: Figyelés
+        env:
+          CUPR_IDS: ${{ vars.CUPR_IDS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 monitor.py ${{ inputs.test && '--test' || '' }}
+
+      - name: Állapot mentése
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
