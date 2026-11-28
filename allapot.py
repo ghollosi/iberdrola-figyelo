@@ -152,6 +152,49 @@ EMOJI = {"szabad": "🟢", "foglalt": "🔴", "nem működik": "🟠",
          "ismeretlen": "⚪", "nincs élő adat": "⚪"}
 
 
+
+PAGE = """<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="300">
+<title>Ingyenes töltők – élő</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:#f4f5f7;color:#111}
+header{padding:12px 16px;background:#111;color:#fff}
+header h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:13px;opacity:.8}
+#map{height:58vh;min-height:320px}
+ul{list-style:none;margin:0;padding:8px 12px 24px}
+li{display:flex;gap:12px;align-items:center;background:#fff;margin:8px 0;padding:10px 12px;border-radius:10px;box-shadow:0 1px 2px #0002}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+li b{display:block}li small{color:#555}li a{margin-left:auto;white-space:nowrap;color:#0b5cd6;text-decoration:none;font-weight:600}
+.legend{font-size:13px;color:#444;padding:0 16px}
+.pin{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0006;color:#fff;font:700 12px system-ui;display:grid;place-items:center}
+</style></head><body>
+<header><h1>⚡ Ingyenes töltők – élő állapot</h1><p>Frissítve: __TIME__ · az oldal 5 percenként magától frissül</p></header>
+<div id="map"></div>
+<p class="legend">🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · ⚪ nincs élő adat</p>
+<ul id="list"></ul>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const D = __DATA__;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const map = L.map('map');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+const pts = [];
+D.forEach(r => {
+  const txt = r.osszes ? r.szabad + '/' + r.osszes : '–';
+  const icon = L.divIcon({className: '', html: '<div class="pin" style="background:' + r.szin + '">' + esc(r.osszes ? r.szabad : '?') + '</div>', iconSize: [30, 30], iconAnchor: [15, 15]});
+  L.marker([r.lat, r.lon], {icon}).addTo(map).bindPopup('<b>' + esc(r.nev) + '</b><br>' + esc(r.allapot) + (r.osszes ? ' – ' + txt + ' szabad' : '') + '<br><small>' + esc(r.hely) + '</small><br><a href="' + esc(r.gmaps) + '" target="_blank">Google Térkép →</a>');
+  pts.push([r.lat, r.lon]);
+  document.getElementById('list').insertAdjacentHTML('beforeend',
+    '<li><span class="dot" style="background:' + r.szin + '">' + esc(txt) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(r.allapot) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '" target="_blank">Térkép</a></li>');
+});
+map.fitBounds(pts, {padding: [30, 30]});
+</script></body></html>
+"""
+
+
 def gmaps(r):
     return f"https://www.google.com/maps/search/?api=1&query={r['lat']},{r['lon']}"
 
@@ -190,7 +233,7 @@ def main():
         "",
         f"**Frissítve: {now:%Y.%m.%d. %H:%M}** (spanyol idő) · kb. 5 percenként frissül",
         "",
-        f"🗺️ **[Térképen](https://github.com/{REPO}/blob/allapot/allapot.geojson)**",
+        f"🗺️ **[Színes térkép](https://{REPO.split('/')[0]}.github.io/{REPO.split('/')[1]}/)**",
         "",
         "| | Töltő | Állapot | Hely | Térkép |",
         "|---|---|---|---|---|",
@@ -202,6 +245,14 @@ def main():
     lines += ["", "🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · "
               "⚪ nincs élő adat (nem az Iberdrola rendszerében van)", "",
               "Forrás: az iberdrola.es töltőtérképének nyilvános adatai."]
+    data = [{"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
+             "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
+             "szin": COLOR[r["állapot"]], "gmaps": gmaps(r)} for r in rows]
+    page = (PAGE.replace("__TIME__", f"{now:%Y.%m.%d. %H:%M}")
+                .replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
+    with open(f"{OUT}/index.html", "w", encoding="utf-8") as f:
+        f.write(page)
+    open(f"{OUT}/.nojekyll", "w").close()
     with open(f"{OUT}/README.md", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
