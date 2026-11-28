@@ -12,6 +12,7 @@ A workflow ezt az "allapot" ágra tölti fel.
 import json
 import math
 import os
+import shutil
 import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -146,8 +147,8 @@ def check(target):
     return res
 
 
-COLOR = {"szabad": "#1f9d3a", "foglalt": "#d62f2f", "nem működik": "#e08a00",
-         "ismeretlen": "#8a8a8a", "nincs élő adat": "#8a8a8a"}
+COLOR = {"szabad": "#22b455", "foglalt": "#e5484d", "nem működik": "#f5a524",
+         "ismeretlen": "#6b7a70", "nincs élő adat": "#6b7a70"}
 EMOJI = {"szabad": "🟢", "foglalt": "🔴", "nem működik": "🟠",
          "ismeretlen": "⚪", "nincs élő adat": "⚪"}
 
@@ -155,42 +156,69 @@ EMOJI = {"szabad": "🟢", "foglalt": "🔴", "nem működik": "🟠",
 
 PAGE = """<!DOCTYPE html>
 <html lang="hu"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="300">
-<title>Ingyenes töltők – élő</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Töltők">
+<meta name="theme-color" content="#0f1a14">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Töltők</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:#f4f5f7;color:#111}
-header{padding:12px 16px;background:#111;color:#fff}
-header h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:13px;opacity:.8}
-#map{height:58vh;min-height:320px}
-ul{list-style:none;margin:0;padding:8px 12px 24px}
-li{display:flex;gap:12px;align-items:center;background:#fff;margin:8px 0;padding:10px 12px;border-radius:10px;box-shadow:0 1px 2px #0002}
-.dot{flex:none;width:34px;height:34px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
-li b{display:block}li small{color:#555}li a{margin-left:auto;white-space:nowrap;color:#0b5cd6;text-decoration:none;font-weight:600}
-.legend{font-size:13px;color:#444;padding:0 16px}
-.pin{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0006;color:#fff;font:700 12px system-ui;display:grid;place-items:center}
+:root{--f:-apple-system,system-ui,sans-serif;--bg:#0f1a14;--card:#18251d;--ink:#eef3ef;--mute:#9fb3a6;--free:#22b455;--busy:#e5484d;--out:#f5a524;--none:#6b7a70}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f);padding-bottom:env(safe-area-inset-bottom)}
+header{padding:calc(env(safe-area-inset-top) + 14px) 16px 10px;display:flex;align-items:flex-end;gap:12px}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+header button{margin-left:auto;background:var(--card);color:var(--ink);border:0;border-radius:22px;height:40px;padding:0 16px;font:600 15px var(--f)}
+.hero{margin:4px 12px 12px;padding:16px;border-radius:18px;background:var(--card);display:flex;align-items:center;gap:16px}
+.hero .big{flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 24px/1 var(--f);color:#fff}
+.hero b{display:block;font-size:17px}.hero small{color:var(--mute)}
+#map{height:46vh;min-height:280px;margin:0 12px;border-radius:18px;overflow:hidden}
+ul{list-style:none;margin:0;padding:6px 12px 24px}
+li{display:flex;gap:12px;align-items:center;background:var(--card);margin:8px 0;padding:12px;border-radius:14px}
+.dot{flex:none;width:42px;height:42px;border-radius:50%;color:#fff;font:700 14px var(--f);display:grid;place-items:center}
+li b{display:block;font-size:15px}li small{color:var(--mute);font-size:13px}
+li a,.hero a{margin-left:auto;white-space:nowrap;color:#7cd39a;text-decoration:none;font-weight:600;padding:10px 4px}
+.pin{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0008;color:#fff;font:700 13px system-ui;display:grid;place-items:center}
+.stale{color:var(--out)}
 </style></head><body>
-<header><h1>⚡ Ingyenes töltők – élő állapot</h1><p>Frissítve: __TIME__ · az oldal 5 percenként magától újratölt</p></header>
+<header><div><h1>⚡ Töltők</h1><p id="upd">Frissítve: __TIME__</p></div><button onclick="location.reload()">Frissítés</button></header>
+<div id="hero"></div>
 <div id="map"></div>
-<p class="legend">🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · ⚪ nincs élő adat</p>
 <ul id="list"></ul>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const D = __DATA__;
+{
+const D = __DATA__, T = __ISO__;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const map = L.map('map');
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+const cnt = r => r.osszes ? r.szabad + '/' + r.osszes : '–';
+const lbl = r => r.allapot === 'nem működik' ? 'nem működik' : r.osszes ? (r.szabad ? r.szabad + ' szabad hely' : 'mind foglalt') : r.allapot;
+const age = Math.round((Date.now() - new Date(T)) / 60000);
+const u = document.getElementById('upd');
+u.textContent = age < 1 ? 'Frissítve: most' : 'Frissítve: ' + age + ' perce';
+if (age > 30) u.classList.add('stale');
+const h = D[0];
+document.getElementById('hero').innerHTML = '<div class="hero"><div class="big" style="background:' + h.szin + '">' + esc(cnt(h)) + '</div><div><b>' + esc(h.nev) + '</b><small>' + esc(lbl(h)) + ' · ' + esc(h.hely) + '</small></div><a href="' + esc(h.gmaps) + '">Navigáció</a></div>';
+document.getElementById('list').innerHTML = D.slice(1).map(r =>
+  '<li><span class="dot" style="background:' + r.szin + '">' + esc(cnt(r)) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(lbl(r)) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '">Navigáció</a></li>').join('');
+if (window.L) {
+const map = L.map('map', {zoomControl: false});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom: 19, attribution: '© OpenStreetMap, © CARTO'}).addTo(map);
 const pts = [];
 D.forEach(r => {
-  const txt = r.osszes ? r.szabad + '/' + r.osszes : '–';
-  const icon = L.divIcon({className: '', html: '<div class="pin" style="background:' + r.szin + '">' + esc(r.osszes ? r.szabad : '?') + '</div>', iconSize: [30, 30], iconAnchor: [15, 15]});
-  L.marker([r.lat, r.lon], {icon}).addTo(map).bindPopup('<b>' + esc(r.nev) + '</b><br>' + esc(r.allapot) + (r.osszes ? ' – ' + txt + ' szabad' : '') + '<br><small>' + esc(r.hely) + '</small><br><a href="' + esc(r.gmaps) + '" target="_blank">Google Térkép →</a>');
+  const icon = L.divIcon({className: '', html: '<div class="pin" style="background:' + r.szin + '">' + esc(r.osszes ? r.szabad : '?') + '</div>', iconSize: [32, 32], iconAnchor: [16, 16]});
+  L.marker([r.lat, r.lon], {icon}).addTo(map).bindPopup('<b>' + esc(r.nev) + '</b><br>' + esc(lbl(r)) + '<br><small>' + esc(r.hely) + '</small><br><a href="' + esc(r.gmaps) + '">Navigáció →</a>');
   pts.push([r.lat, r.lon]);
-  document.getElementById('list').insertAdjacentHTML('beforeend',
-    '<li><span class="dot" style="background:' + r.szin + '">' + esc(txt) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(r.allapot) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '" target="_blank">Térkép</a></li>');
 });
-map.fitBounds(pts, {padding: [30, 30]});
+map.fitBounds(pts, {padding: [24, 24]});
+} else { document.getElementById('map').style.display = 'none'; }
+setTimeout(() => location.reload(), 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - new Date(T) > 7 * 60000) location.reload(); });
+}
 </script></body></html>
 """
 
@@ -248,11 +276,13 @@ def main():
     data = [{"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
              "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
              "szin": COLOR[r["állapot"]], "gmaps": gmaps(r)} for r in rows]
-    page = (PAGE.replace("__TIME__", f"{now:%Y.%m.%d. %H:%M}")
+    page = (PAGE.replace("__TIME__", f"{now:%H:%M}").replace("__ISO__", json.dumps(now.isoformat()))
                 .replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
     with open(f"{OUT}/index.html", "w", encoding="utf-8") as f:
         f.write(page)
     open(f"{OUT}/.nojekyll", "w").close()
+    for fn in os.listdir("web"):  # app-ikon és manifest
+        shutil.copy(os.path.join("web", fn), OUT)
     with open(f"{OUT}/README.md", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
