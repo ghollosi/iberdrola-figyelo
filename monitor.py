@@ -33,6 +33,8 @@ ACTIVE_HOURS = os.environ.get("ACTIVE_HOURS", "07-23")  # helyi idő, "" = egés
 TZ = ZoneInfo(os.environ.get("TZ_NAME", "Europe/Madrid"))
 
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")
+# Kattintásra: iPhone-os "Iberdrola" parancs (Shortcuts) -> megnyitja a Movilidad Iberdrola appot
+CLICK_URL = os.environ.get("CLICK_URL", "shortcuts://run-shortcut?name=Iberdrola")
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
@@ -150,7 +152,9 @@ def notify(title, text):
             post_json("https://ntfy.sh/", {
                 "topic": NTFY_TOPIC, "title": title, "message": text,
                 "priority": 4, "tags": ["zap"],
-                "click": f"https://maps.google.com/?q={CENTER_LAT},{CENTER_LON}",
+                "click": CLICK_URL,
+                "actions": [{"action": "view", "label": "Térkép",
+                             "url": f"https://maps.google.com/?q={CENTER_LAT},{CENTER_LON}"}],
             }, {"Content-Type": "application/json"})
             log("ntfy értesítés elküldve")
         except Exception as e:  # noqa: BLE001

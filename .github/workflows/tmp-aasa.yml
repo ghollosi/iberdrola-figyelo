@@ -1,9 +1,0 @@
-name: tmp-aasa
-on: workflow_dispatch
-jobs:
-  a:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          for u in https://www.iberdrola.es/.well-known/apple-app-site-association https://www.iberdrola.es/apple-app-site-association https://www.iberdrola.com/.well-known/apple-app-site-association https://eva.iberdrola.com/.well-known/apple-app-site-association https://movilidad.iberdrola.es/.well-known/apple-app-site-association https://iberdrola.page.link/.well-known/apple-app-site-association; do
-            echo "=== $u"; curl -sL -m 20 -A "Mozilla/5.0" "$u" | head -c 3000; echo; done

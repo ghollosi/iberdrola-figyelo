@@ -12,6 +12,8 @@ jobs:
           curl -sf -H "Content-Type: application/json" https://ntfy.sh/ -d '{
             "topic": "gabor-javea-toltes-a1693031",
             "title": "⚡ Teszt – Iberdrola figyelő",
-            "message": "Teszt-értesítés. Ha ezt látod, az értesítés működik.",
-            "priority": 4, "tags": ["zap"]
+            "message": "Teszt. Koppints rá: az Iberdrola appnak kell megnyílnia.",
+            "priority": 4, "tags": ["zap"],
+            "click": "shortcuts://run-shortcut?name=Iberdrola",
+            "actions": [{"action": "view", "label": "Térkép", "url": "https://maps.google.com/?q=38.7951,0.1792"}]
           }'
