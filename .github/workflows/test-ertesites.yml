@@ -1,0 +1,17 @@
+name: Teszt-értesítés
+
+# Azonnal küld egy teszt push-értesítést (nem vár a futó figyelőre).
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sf -H "Content-Type: application/json" https://ntfy.sh/ -d '{
+            "topic": "gabor-javea-toltes-a1693031",
+            "title": "⚡ Teszt – Iberdrola figyelő",
+            "message": "Teszt-értesítés. Ha ezt látod, az értesítés működik.",
+            "priority": 4, "tags": ["zap"]
+          }'
