@@ -6,6 +6,8 @@ Lekérdezi az Iberdrola nyilvános (nem hivatalos) adatforrását, és az out/ m
 írja:
   - README.md       – táblázat: szabad / foglalt, Google Térkép linkkel
   - allapot.geojson – térkép (a GitHub színes jelölőkkel rajzolja ki)
+  - naplo.csv       – foglaltsági napló (az előző futás naplójához fűzve, ld. naplo.py)
+  - index.html      – a "Töltők" app, benne a "Mikor érdemes menni?" statisztika
 A workflow ezt az "allapot" ágra tölti fel.
 """
 
@@ -17,6 +19,7 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import naplo
 from monitor import WEB, cp_cupr, cp_name, post_json, web_headers
 
 TZ = ZoneInfo("Europe/Madrid")
@@ -185,9 +188,21 @@ li b{display:block;font-size:15px}li small{color:var(--mute);font-size:13px}
 li a,.hero a{margin-left:auto;white-space:nowrap;color:#7cd39a;text-decoration:none;font-weight:600;padding:10px 4px}
 .pin{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0008;color:#fff;font:700 13px system-ui;display:grid;place-items:center}
 .stale{color:var(--out)}
+#stat{margin:0 12px 12px;padding:14px;border-radius:18px;background:var(--card)}
+#stat h2{margin:0 0 2px;font-size:17px}#stat .sub{margin:0 0 10px;font-size:13px;color:var(--mute)}
+#stat select{width:100%;margin:0 0 10px;background:var(--bg);color:var(--ink);border:1px solid #2c3d32;border-radius:10px;height:38px;padding:0 8px;font:15px var(--f)}
+.hm{display:grid;grid-template-columns:26px repeat(24,1fr);gap:2px;font-size:10px;color:var(--mute)}
+.hm i{height:18px;border-radius:3px;background:#26332b;cursor:pointer}.hm i.sel{outline:2px solid #fff}
+.hm span{text-align:center;line-height:18px}
+#cell{min-height:20px;margin:8px 0 0;font-size:13px}
+.best{margin:4px 0 0;padding:0;font-size:14px}.best li{background:none;margin:0;padding:3px 0;display:block}.best li b{display:inline}
+#stat summary{cursor:pointer;list-style:none}#stat summary::-webkit-details-marker{display:none}#stat summary small{display:block;color:var(--mute);font-size:13px}#stat summary::after{content:'▾';float:right;margin-top:-34px;color:var(--mute)}#stat details[open] summary::after{content:'▴'}
+#stat .in{margin-top:10px}
+.leg{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--mute);margin-top:8px}.leg b{width:28px;height:8px;border-radius:2px;display:inline-block;background:linear-gradient(90deg,#e5484d,#f5a524,#22b455)}
 </style></head><body>
 <header><div><h1>⚡ Töltők</h1><p id="upd">Frissítve: __TIME__</p></div><button onclick="location.reload()">Frissítés</button></header>
 <div id="hero"></div>
+<section id="stat"></section>
 <div id="map"></div>
 <ul id="list"></ul>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -205,6 +220,41 @@ const h = D[0];
 document.getElementById('hero').innerHTML = '<div class="hero"><div class="big" style="background:' + h.szin + '">' + esc(cnt(h)) + '</div><div><b>' + esc(h.nev) + '</b><small>' + esc(lbl(h)) + ' · ' + esc(h.hely) + '</small></div><a href="' + esc(h.gmaps) + '">Navigáció</a></div>';
 document.getElementById('list').innerHTML = D.slice(1).map(r =>
   '<li><span class="dot" style="background:' + r.szin + '">' + esc(cnt(r)) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(lbl(r)) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '">Navigáció</a></li>').join('');
+const S = __STATS__;
+const NAP = ['hétfő','kedd','szerda','csütörtök','péntek','szombat','vasárnap'], RN = ['H','K','Sze','Cs','P','Szo','V'];
+const col = p => p === null ? '#26332b' : 'hsl(' + Math.round(p * 1.3) + ',65%,' + (38 + p / 10) + '%)';
+function drawStat(i, open) {
+  const s = S[i], el = document.getElementById('stat');
+  const best = [];
+  s.racs.forEach((row, d) => row.forEach((p, o) => { if (p !== null && o >= 7 && o <= 22) best.push([p, s.atlag[d][o], d, o]); }));
+  best.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const fmt = b => NAP[b[2]] + ' ' + b[3] + '–' + (b[3] + 1) + ' óra';
+  let h = '<details' + (open ? ' open' : '') + '><summary><h2>Mikor érdemes menni?</h2><small>' +
+    (s.napok < 7 ? 'Még gyűlik az adat (' + s.napok + ' nap)' : 'Legjobb: ' + (best.length ? fmt(best[0]) + ' (' + best[0][0] + '%)' : '–')) + '</small></summary><div class="in">' +
+    '<p class="sub">Az idő hány százalékában volt legalább 1 szabad hely · ' +
+    (s.napok < 7 ? '1–2 hét adat után lesz megbízható' : s.napok + ' nap adata, ' + s.tol + ' óta') + '</p>';
+  if (S.length > 1) h += '<select id="ssel">' + S.map((x, j) => '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + esc(x.nev) + '</option>').join('') + '</select>';
+  h += '<div class="hm"><span></span>';
+  for (let o = 0; o < 24; o++) h += '<span>' + (o % 3 ? '' : o) + '</span>';
+  s.racs.forEach((row, d) => {
+    h += '<span>' + RN[d] + '</span>';
+    row.forEach((p, o) => { h += '<i data-d="' + d + '" data-o="' + o + '" style="background:' + col(p) + '"></i>'; });
+  });
+  h += '</div><div class="leg">ritkán van hely <b></b> szinte mindig van hely</div><div id="cell">Koppints egy négyzetre a részletekért.</div>';
+  if (best.length) h += '<b style="display:block;margin-top:10px;font-size:14px">Legjobb időpontok (7–23 óra között)</b><ul class="best">' +
+    best.slice(0, 5).map(b => '<li>' + fmt(b) + ': <b>' + b[0] + '%</b></li>').join('') + '</ul>';
+  el.innerHTML = h + '</div></details>';
+  el.querySelectorAll('.hm i').forEach(c => c.onclick = () => {
+    el.querySelectorAll('.hm i.sel').forEach(x => x.classList.remove('sel')); c.classList.add('sel');
+    const d = +c.dataset.d, o = +c.dataset.o, p = s.racs[d][o];
+    document.getElementById('cell').textContent = NAP[d] + ' ' + o + '–' + (o + 1) + ' óra: ' +
+      (p === null ? 'még nincs elég adat' : 'az idő ' + p + '%-ában volt szabad hely, átlagosan ' + String(s.atlag[d][o]).replace('.', ',') + ' szabad csatlakozó');
+  });
+  el.querySelector('details').addEventListener('toggle', e => { try { localStorage.setItem('statOpen', e.target.open ? '1' : '0'); } catch (x) {} });
+  const sel = document.getElementById('ssel'); if (sel) sel.onchange = () => drawStat(+sel.value, true);
+}
+let wasOpen = false; try { wasOpen = localStorage.getItem('statOpen') === '1'; } catch (e) {}
+if (S.length) drawStat(0, wasOpen); else document.getElementById('stat').style.display = 'none';
 if (window.L) {
 const map = L.map('map', {zoomControl: false});
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
@@ -276,7 +326,11 @@ def main():
     data = [{"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
              "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
              "szin": COLOR[r["állapot"]], "gmaps": gmaps(r)} for r in rows]
+    recs = naplo.update(os.environ.get("NAPLO_IN", "naplo.csv"), f"{OUT}/naplo.csv", now, rows)
+    st = naplo.stats(recs, [t[0] for t in TARGETS])
+    print(f"Napló: {len(recs)} sor, statisztika {len(st)} töltőre")
     page = (PAGE.replace("__TIME__", f"{now:%H:%M}").replace("__ISO__", json.dumps(now.isoformat()))
+                .replace("__STATS__", json.dumps(st, ensure_ascii=False).replace("</", "<\\/"))
                 .replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
     with open(f"{OUT}/index.html", "w", encoding="utf-8") as f:
         f.write(page)

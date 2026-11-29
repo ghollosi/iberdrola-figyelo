@@ -18,6 +18,11 @@ Opcionális Telegram: Settings → Secrets → `TELEGRAM_BOT_TOKEN`, `TELEGRAM_C
 - Első futáskor a szkript kilistázza a környék töltőpontjait (cuprId + név) a naplóban, és a „CRISTO DEL MAR” nevűeket figyeli.
 - Ha másik pontot szeretnél: Settings → Variables → `CUPR_IDS` = vesszővel elválasztott cuprId-k.
 
+## „Mikor érdemes menni?” statisztika
+- A „Töltők állapota (térkép)” workflow minden frissítéskor (~7 percenként) egy sort ír töltőnként a `naplo.csv`-be (az `allapot` ágon): idő, töltő, szabad, összes.
+- Az app (`index.html`) ebből napok × órák szerint mutatja, az idő hány százalékában volt legalább 1 szabad hely, és kiírja a legjobb időpontokat.
+- Az utolsó 60 nap adata marad meg; 1–2 hét gyűjtés után lesz megbízható. A logika: `naplo.py`.
+
 ## Korlátok
 - Nem hivatalos API – az Iberdrola bármikor megváltoztathatja.
 - A GitHub időzítése néha néhány percet késik.
