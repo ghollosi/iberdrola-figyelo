@@ -38,6 +38,7 @@ CLICK_URL = os.environ.get("CLICK_URL", "shortcuts://run-shortcut?name=Iberdrola
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
+FAIL_RUNS = int(os.environ.get("FAIL_RUNS", "3"))
 STATE_FILE = os.environ.get("STATE_FILE", "state/state.json")
 APP_VERSION = os.environ.get("IBERDROLA_APP_VERSION", "4.36.7")
 WEB = "https://www.iberdrola.es/o/webclipb/iberdrola/puntosrecargacontroller"
@@ -211,10 +212,12 @@ def main():
 
     deadline = time.time() + LOOP_MINUTES * 60
     errors = 0
+    ok_reads = 0
     while True:
         try:
             sockets = socket_status(ids)
             errors = 0
+            ok_reads += 1
             free = sum(1 for _, _, st in sockets if st == "AVAILABLE")
             total = len(sockets)
             codes = ", ".join(f"{c}:{s}" for _, c, s in sockets)
@@ -234,13 +237,25 @@ def main():
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
             errors += 1
             log(f"Lekérdezési hiba ({errors}): {e}")
-            if errors >= 5:
-                log("5 egymást követő hiba – ebben a körben leállok.")
-                sys.exit(1)
+            if errors == 5:
+                log("5 egymást követő hiba – valószínű átmeneti tiltás, tovább próbálkozom.")
 
         if time.time() + POLL_SECONDS > deadline:
             break
         time.sleep(POLL_SECONDS)
+
+    # Az Iberdrola időnként pár percre letilt egy-egy GitHub-szervert (403).
+    # Csak akkor jelzünk hibát (és jön GitHub-levél), ha egymás után
+    # FAIL_RUNS kör egyáltalán nem kapott adatot (kb. 45 perc kiesés).
+    if ok_reads:
+        state["failed_runs"] = 0
+    else:
+        state["failed_runs"] = state.get("failed_runs", 0) + 1
+        log(f"Ebben a körben nem jött adat ({state['failed_runs']}. egymás utáni ilyen kör).")
+    save_state(state)
+    if state["failed_runs"] >= FAIL_RUNS:
+        log(f"{FAIL_RUNS} egymás utáni kör adat nélkül – hibajelzés.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
