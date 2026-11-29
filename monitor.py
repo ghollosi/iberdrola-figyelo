@@ -10,6 +10,7 @@ Csak a Python standard könyvtárát használja.
 """
 
 import json
+import re
 import os
 import secrets
 import sys
@@ -170,6 +171,24 @@ def notify(title, text):
             log(f"Telegram hiba: {e}")
 
 
+def describe(sockets, free, total):
+    """Értesítés címe és szövege: pontos szám + oszloponkénti bontás."""
+    per_post = {}
+    for name, _code, st in sockets:
+        m = re.search(r"(\d+)\s*$", name or "")
+        post = m.group(1) if m else (name or "?")
+        per_post.setdefault(post, 0)
+        if st == "AVAILABLE":
+            per_post[post] += 1
+    title = f"⚡ {free} szabad hely a 8-ból – Cristo del Mar" if total == 8 else f"⚡ {free} szabad hely ({free}/{total})"
+    lines = [f"Most {free} szabad hely van a {total}-ból."]
+    for post in sorted(per_post, key=lambda x: (len(x), x)):
+        if per_post[post]:
+            lines.append(f"• {post}. oszlop: {per_post[post]} szabad")
+    lines.append(f"({datetime.now(TZ):%H:%M})")
+    return title, "\n".join(lines)
+
+
 def in_active_hours():
     if not ACTIVE_HOURS:
         return True
@@ -224,11 +243,11 @@ def main():
             log(f"Szabad: {free}/{total}  [{codes}]")
 
             prev = state.get("free")
-            if free > 0 and (prev is None or prev == 0):
+            # Értesítés, ha nőtt a szabad helyek száma (0 -> 1, 1 -> 2, ...)
+            if free > 0 and (prev is None or free > prev):
                 if in_active_hours():
-                    name = sockets[0][0] if sockets else "Iberdrola"
-                    notify(f"⚡ Szabad töltő: {free}/{total}",
-                           f"{name} – most {free} hely szabad. Siess! 🚗")
+                    title, text = describe(sockets, free, total)
+                    notify(title, text)
                 else:
                     log("Szabad hely van, de csendes időszak – nincs értesítés.")
             state["free"] = free
