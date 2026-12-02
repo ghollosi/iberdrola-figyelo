@@ -350,9 +350,12 @@ def main():
         state["failed_runs"] = state.get("failed_runs", 0) + 1
         log(f"Ebben a körben nem jött adat ({state['failed_runs']}. egymás utáni ilyen kör).")
     save_state(state)
-    if state["failed_runs"] >= FAIL_RUNS:
-        log(f"{FAIL_RUNS} egymás utáni kör adat nélkül – hibajelzés.")
+    # Csak egyszer jelzünk (egy GitHub-levél), amikor eléri a küszöböt – nem minden körben.
+    if state["failed_runs"] == FAIL_RUNS:
+        log(f"{FAIL_RUNS} egymás utáni kör adat nélkül – hibajelzés (egyszer).")
         sys.exit(1)
+    if state["failed_runs"] > FAIL_RUNS:
+        log("Továbbra sincs adat – csendben próbálkozom tovább.")
 
 
 if __name__ == "__main__":
