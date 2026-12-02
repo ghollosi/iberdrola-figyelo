@@ -112,39 +112,60 @@ def find_cupr_ids():
     return found
 
 
+# A kikötői oszlopok valódi sorrendje: szemből nézve balról jobbra.
+# (matrica-azonosító / cpId, Iberdrola cuprId, Iberdrola-név)
+POSTS = [
+    (100889, 104482, "Cristo del Mar 3"),
+    (100995, 104483, "Cristo del Mar 2"),
+    (100997, 104484, "Cristo del Mar 1"),
+    (100890, 104481, "Cristo del Mar 4"),
+]
+POS_BY_CUPR = {cupr: i + 1 for i, (_cp, cupr, _n) in enumerate(POSTS)}
+CPID_BY_CUPR = {cupr: cp for cp, cupr, _n in POSTS}
+# Rokkantaknak fenntartott hely: a jobb szélső oszlop (100890) 1-es (bal) csatlakozója.
+DISABLED = (100890, "1")
+
+
 def socket_status_web(cupr_ids):
-    """iberdrola.es: csatlakozónkénti állapot cuprId alapján."""
+    """iberdrola.es: csatlakozónkénti állapot (2026-12-01 óta üres választ ad)."""
     data = post_json(f"{WEB}/getDatosPuntoRecarga",
                      {"dto": {"cuprId": cupr_ids}, "language": "es"}, web_headers())
     out = []
     for cp in data.get("entidad", []):
-        name = cp_name(cp)
+        cupr = cp_cupr(cp)
         for ls in cp.get("logicalSocket", []):
             code = (ls.get("physicalSocket") or [{}])[0].get("physicalSocketCode")
             st = (ls.get("status") or {}).get("statusCode", "UNKNOWN")
-            out.append((name, code, st))
+            out.append({"cupr": cupr, "cp": cp.get("cpId") or CPID_BY_CUPR.get(cupr),
+                        "socket": str(code) if code is not None else None, "status": st})
     return out
 
 
 def socket_status_list(cupr_ids):
-    """Tartalék: a lista végpont töltőoszlop-szintű állapota."""
+    """Tartalék: oszlop-szintű állapot (AVAILABLE = legalább 1 csatlakozó szabad)."""
     out = []
     for cp in list_web():
-        if cp_cupr(cp) in cupr_ids:
-            out.append((cp_name(cp), cp.get("cpId"),
-                        (cp.get("cpStatus") or {}).get("statusCode", "UNKNOWN")))
+        cupr = cp_cupr(cp)
+        if cupr in cupr_ids:
+            out.append({"cupr": cupr, "cp": cp.get("cpId") or CPID_BY_CUPR.get(cupr), "socket": None,
+                        "status": (cp.get("cpStatus") or {}).get("statusCode", "UNKNOWN")})
     return out
 
 
 def socket_status(cupr_ids):
+    """Visszaad: (rekordok, mód), ahol mód 'socket' (csatlakozónként) vagy 'post' (oszloponként)."""
     try:
         res = socket_status_web(cupr_ids)
         if res:
-            return res
-        log("Részletes végpont üres választ adott, tartalék: lista végpont")
-    except Exception as e:  # noqa: BLE001
-        log(f"Részletes végpont hiba: {e} – tartalék: lista végpont")
-    return socket_status_list(cupr_ids)
+            return res, "socket"
+    except Exception:  # noqa: BLE001  (a részletes végpont jelenleg nem működik)
+        pass
+    return socket_status_list(cupr_ids), "post"
+
+
+def label(rec):
+    pos = POS_BY_CUPR.get(rec["cupr"], "?")
+    return f"{pos}. oszlop ({rec['cp']})"
 
 
 # ---------------------------------------------------------------- értesítés
@@ -171,21 +192,33 @@ def notify(title, text):
             log(f"Telegram hiba: {e}")
 
 
-def describe(sockets, free, total):
-    """Értesítés címe és szövege: pontos szám + oszloponkénti bontás."""
-    per_post = {}
-    for name, _code, st in sockets:
-        m = re.search(r"(\d+)\s*$", name or "")
-        post = m.group(1) if m else (name or "?")
-        per_post.setdefault(post, 0)
-        if st == "AVAILABLE":
-            per_post[post] += 1
-    title = f"⚡ {free} szabad hely a 8-ból – Cristo del Mar" if total == 8 else f"⚡ {free} szabad hely ({free}/{total})"
-    lines = [f"Most {free} szabad hely van a {total}-ból."]
-    for post in sorted(per_post, key=lambda x: (len(x), x)):
-        if per_post[post]:
-            lines.append(f"• {post}. oszlop: {per_post[post]} szabad")
-    lines.append(f"({datetime.now(TZ):%H:%M})")
+def describe(recs, mode, free, total):
+    """Értesítés címe és szövege – a valódi sorrendben (szemből, balról jobbra)."""
+    now = f"({datetime.now(TZ):%H:%M})"
+    order = sorted(recs, key=lambda r: (POS_BY_CUPR.get(r["cupr"], 9), r["socket"] or ""))
+    lines = []
+    if mode == "socket":
+        disabled_free = any((r["cp"], r["socket"]) == DISABLED and r["status"] == "AVAILABLE" for r in recs)
+        normal_free = free - (1 if disabled_free else 0)
+        title = f"⚡ {free} szabad hely a {total}-ból – Cristo del Mar"
+        if disabled_free:
+            title += " (♿ is)"
+        lines.append(f"Most {free} szabad hely van a {total}-ból" +
+                     (f", ebből {normal_free} normál + 1 rokkanthely ♿." if disabled_free else "."))
+        for r in order:
+            if r["status"] == "AVAILABLE":
+                side = {"1": "1-es (bal)", "2": "2-es (jobb)"}.get(r["socket"], f"{r['socket']}.")
+                extra = " ♿ ROKKANTHELY" if (r["cp"], r["socket"]) == DISABLED else ""
+                lines.append(f"• {label(r)}: {side} csatlakozó{extra}")
+    else:
+        title = f"⚡ {free} oszlopon van szabad hely – Cristo del Mar"
+        lines.append(f"{free} oszlopon (a 4-ből) van legalább 1 szabad csatlakozó:")
+        for r in order:
+            if r["status"] == "AVAILABLE":
+                extra = " – ♿ lehet, hogy csak a rokkanthely (1-es) szabad" if r["cp"] == DISABLED[0] else ""
+                lines.append(f"• {label(r)}{extra}")
+        lines.append("Az Iberdrola most csak oszloponként adja ki az adatot.")
+    lines.append(now)
     return title, "\n".join(lines)
 
 
@@ -234,23 +267,31 @@ def main():
     ok_reads = 0
     while True:
         try:
-            sockets = socket_status(ids)
+            recs, mode = socket_status(ids)
             errors = 0
             ok_reads += 1
-            free = sum(1 for _, _, st in sockets if st == "AVAILABLE")
-            total = len(sockets)
-            codes = ", ".join(f"{c}:{s}" for _, c, s in sockets)
-            log(f"Szabad: {free}/{total}  [{codes}]")
+            free = sum(1 for r in recs if r["status"] == "AVAILABLE")
+            total = len(recs)
+            order = sorted(recs, key=lambda r: (POS_BY_CUPR.get(r["cupr"], 9), r["socket"] or ""))
+            codes = ", ".join(f"{POS_BY_CUPR.get(r['cupr'], '?')}/{r['cp']}" + (f"#{r['socket']}" if r["socket"] else "")
+                              + f":{r['status']}" for r in order)
+            log(f"Szabad: {free}/{total} ({mode})  [{codes}]")
 
-            prev = state.get("free")
-            # Értesítés, ha nőtt a szabad helyek száma (0 -> 1, 1 -> 2, ...)
-            if free > 0 and (prev is None or free > prev):
+            key = f"free_{mode}"
+            prev = state.get(key)
+            disabled_now = mode == "socket" and any(
+                (r["cp"], r["socket"]) == DISABLED and r["status"] == "AVAILABLE" for r in recs)
+            disabled_new = disabled_now and not state.get("disabled_free")
+            # Értesítés, ha nőtt a szabad helyek száma, vagy felszabadult a rokkanthely
+            if free > 0 and (prev is None or free > prev or disabled_new):
                 if in_active_hours():
-                    title, text = describe(sockets, free, total)
+                    title, text = describe(recs, mode, free, total)
                     notify(title, text)
                 else:
                     log("Szabad hely van, de csendes időszak – nincs értesítés.")
-            state["free"] = free
+            state[key] = free
+            state["disabled_free"] = disabled_now
+            state["mode"] = mode
             state["updated"] = datetime.now(TZ).isoformat(timespec="seconds")
             save_state(state)
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
