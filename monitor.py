@@ -169,12 +169,12 @@ def label(rec):
 
 
 # ---------------------------------------------------------------- értesítés
-def notify(title, text):
+def notify(title, text, priority=4, tags=("zap",)):
     if NTFY_TOPIC:
         try:
             post_json("https://ntfy.sh/", {
                 "topic": NTFY_TOPIC, "title": title, "message": text,
-                "priority": 4, "tags": ["zap"],
+                "priority": priority, "tags": list(tags),
                 "click": CLICK_URL,
                 "actions": [{"action": "view", "label": "Térkép",
                              "url": f"https://maps.google.com/?q={CENTER_LAT},{CENTER_LON}"}],
@@ -220,6 +220,34 @@ def describe(recs, mode, free, total):
         lines.append("Az Iberdrola most csak oszloponként adja ki az adatot.")
     lines.append(now)
     return title, "\n".join(lines)
+
+
+MODE_CONFIRM_READS = int(os.environ.get("MODE_CONFIRM_READS", "3"))
+
+
+def check_mode_change(state, mode):
+    """Egyszeri értesítés, ha tartósan (3 egymás utáni lekérdezés) megváltozik az adat részletessége."""
+    if state.get("mode_pending") == mode:
+        state["mode_streak"] = state.get("mode_streak", 0) + 1
+    else:
+        state["mode_pending"], state["mode_streak"] = mode, 1
+    confirmed = state.get("mode_confirmed")
+    if state["mode_streak"] < MODE_CONFIRM_READS or confirmed == mode:
+        return
+    state["mode_confirmed"] = mode
+    if confirmed is None:          # első futás: csak megjegyezzük, nem szólunk
+        return
+    if mode == "socket":
+        notify("✅ Újra van csatlakozónkénti adat",
+               "Az Iberdrola ismét csatlakozónként adja ki a foglaltságot. Az értesítések mostantól "
+               "pontosan megmondják, melyik csatlakozó szabad, a ♿ rokkanthelyet is.",
+               priority=3, tags=("white_check_mark",))
+    else:
+        notify("ℹ️ Megint csak oszloponkénti adat",
+               "Az Iberdrola újra csak oszloponként adja ki a foglaltságot. Az értesítés azt mondja meg, "
+               "melyik oszlopon van legalább 1 szabad hely; a pontos csatlakozót az appban látod.",
+               priority=3, tags=("information_source",))
+    log(f"Adatmód-váltás jelezve: {confirmed} -> {mode}")
 
 
 def in_active_hours():
@@ -292,6 +320,7 @@ def main():
             state[key] = free
             state["disabled_free"] = disabled_now
             state["mode"] = mode
+            check_mode_change(state, mode)
             state["updated"] = datetime.now(TZ).isoformat(timespec="seconds")
             save_state(state)
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
