@@ -17,7 +17,7 @@ concurrency:
 env:
   NTFY_TOPIC: gabor-javea-toltes-a1693031
   NAME_FILTER: CRISTO DEL MAR
-  ACTIVE_HOURS: "07-23"
+  ACTIVE_HOURS: "07-23"   # ebben az időszakban kérdez le ÉS értesít (Madrid idő); "" = egész nap
   POLL_SECONDS: "60"
   LOOP_MINUTES: "14"
 

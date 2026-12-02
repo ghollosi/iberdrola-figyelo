@@ -30,7 +30,8 @@ SEARCH_RADIUS = float(os.environ.get("SEARCH_RADIUS", "0.03"))  # fok, ~3 km
 
 LOOP_MINUTES = float(os.environ.get("LOOP_MINUTES", "14"))
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "60"))
-ACTIVE_HOURS = os.environ.get("ACTIVE_HOURS", "07-23")  # helyi idő, "" = egész nap
+ACTIVE_HOURS = os.environ.get("ACTIVE_HOURS", "07-23")  # helyi idő, "" = egész nap.
+# Ezen kívül a figyelő NEM kérdez le és nem is értesít (kíméli az Iberdrola-szervert).
 TZ = ZoneInfo(os.environ.get("TZ_NAME", "Europe/Madrid"))
 
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")
@@ -290,6 +291,10 @@ def main():
     if "--test" in sys.argv:
         notify("⚡ Teszt – Iberdrola figyelő", "Ha ezt látod, az értesítés működik.")
 
+    if not in_active_hours():
+        log(f"Csendes időszak ({ACTIVE_HOURS} órán kívül) – nincs lekérdezés.")
+        return
+
     deadline = time.time() + LOOP_MINUTES * 60
     errors = 0
     ok_reads = 0
@@ -330,6 +335,9 @@ def main():
                 log("5 egymást követő hiba – valószínű átmeneti tiltás, tovább próbálkozom.")
 
         if time.time() + POLL_SECONDS > deadline:
+            break
+        if not in_active_hours():
+            log("Elkezdődött a csendes időszak – a lekérdezés leáll reggelig.")
             break
         time.sleep(POLL_SECONDS)
 

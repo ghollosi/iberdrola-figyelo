@@ -5,7 +5,7 @@ Push-értesítést küld, amikor a **Parking Santísimo Cristo del Mar** (Xàbia
 ## Hogyan működik
 - GitHub Actions 15 percenként indítja, egy futás ~14 percig **percenként** kérdezi le az iberdrola.es webes végpontját (tartalék: a térkép-lista végpont).
 - Csak akkor szól, amikor a „tele” állapot megszűnik (nem spammel, amíg szabad marad).
-- Csendes időszak: 23:00–07:00 (Madrid) – állítható: `ACTIVE_HOURS` a `.github/workflows/monitor.yml`-ben (`""` = egész nap).
+- Csendes időszak: 23:00–07:00 (Madrid) – ilyenkor nem kérdez le és nem értesít. Állítható: `ACTIVE_HOURS` a `.github/workflows/monitor.yml`-ben (`""` = egész nap).
 
 ## Értesítés a telefonra (ntfy)
 1. Telepítsd az **ntfy** appot (App Store / Google Play, ingyenes, regisztráció nélkül).
