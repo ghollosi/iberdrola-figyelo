@@ -4,12 +4,25 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          B=https://www.iberdrola.es/o/webclipb/iberdrola/puntosrecargacontroller
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
-          D='{"dto":{"cuprId":[104484,104483,104482,104481]},"language":"es"}'
-          echo "=== A: plain"; curl -s -m 20 -o a.txt -w "%{http_code} %{content_type} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/movilidad-electrica/productos/puntos-de-recarga" -d "$D" $B/getDatosPuntoRecarga; head -c 300 a.txt; echo
-          echo "=== B: with homepage cookies"; curl -s -m 20 -c j.txt -b j.txt -A "$UA" -o /dev/null -w "home %{http_code}\n" https://www.iberdrola.es/; curl -s -m 20 -c j.txt -b j.txt -o b.txt -w "%{http_code} %{content_type} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -H "X-Requested-With: XMLHttpRequest" -d "$D" $B/getDatosPuntoRecarga; head -c 600 b.txt; echo
-          echo "=== C: single cupr"; curl -s -m 20 -b j.txt -o c.txt -w "%{http_code} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -d '{"dto":{"cuprId":[104484]},"language":"es"}' $B/getDatosPuntoRecarga; head -c 300 c.txt; echo
-          echo "=== D: list"; curl -s -m 20 -b j.txt -o d.txt -w "%{http_code} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -d '{"dto":{"chargePointTypesCodes":["P","R","I","N"],"socketStatus":[],"advantageous":false,"connectorsType":[],"loadSpeed":[],"latitudeMax":38.7981,"latitudeMin":38.7921,"longitudeMax":0.1822,"longitudeMin":0.1762},"language":"es"}' $B/getListarPuntosRecarga; python3 -c "
-          import json;d=json.load(open('d.txt'));e=d['entidad'][0];print(sorted(e.keys()));print(json.dumps(e)[:1500])"
+          python3 - <<'PY'
+          import json, urllib.request, monitor as m
+          def raw(url, payload):
+              req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=m.web_headers(), method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      return r.status, r.headers.get("Content-Type"), r.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.headers.get("Content-Type"), e.read().decode("utf-8", "replace")
+          for body in ({"dto": {"cuprId": [104484, 104483, 104482, 104481]}, "language": "es"},
+                       {"dto": {"cuprId": [104484]}, "language": "es"},
+                       {"cuprId": [104484]},
+                       {"dto": {"cuprId": [104484], "cpId": [100997]}, "language": "es"}):
+              st, ct, txt = raw(f"{m.WEB}/getDatosPuntoRecarga", body)
+              print("=== DETAIL", json.dumps(body)[:80], st, ct, len(txt)); print(txt[:700])
+          items = m.list_web()
+          for it in items:
+              if "CRISTO" in m.norm(m.cp_name(it)):
+                  print("=== LIST ENTRY keys", sorted(it.keys())); print(json.dumps(it, ensure_ascii=False)[:3000]); break
+          PY
