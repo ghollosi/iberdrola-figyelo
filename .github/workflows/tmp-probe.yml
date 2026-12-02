@@ -1,0 +1,15 @@
+name: tmp-probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://www.iberdrola.es/o/webclipb/iberdrola/puntosrecargacontroller
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+          D='{"dto":{"cuprId":[104484,104483,104482,104481]},"language":"es"}'
+          echo "=== A: plain"; curl -s -m 20 -o a.txt -w "%{http_code} %{content_type} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/movilidad-electrica/productos/puntos-de-recarga" -d "$D" $B/getDatosPuntoRecarga; head -c 300 a.txt; echo
+          echo "=== B: with homepage cookies"; curl -s -m 20 -c j.txt -b j.txt -A "$UA" -o /dev/null -w "home %{http_code}\n" https://www.iberdrola.es/; curl -s -m 20 -c j.txt -b j.txt -o b.txt -w "%{http_code} %{content_type} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -H "X-Requested-With: XMLHttpRequest" -d "$D" $B/getDatosPuntoRecarga; head -c 600 b.txt; echo
+          echo "=== C: single cupr"; curl -s -m 20 -b j.txt -o c.txt -w "%{http_code} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -d '{"dto":{"cuprId":[104484]},"language":"es"}' $B/getDatosPuntoRecarga; head -c 300 c.txt; echo
+          echo "=== D: list"; curl -s -m 20 -b j.txt -o d.txt -w "%{http_code} %{size_download}\n" -A "$UA" -H "Content-Type: application/json; charset=UTF-8" -H "Accept: application/json" -H "Origin: https://www.iberdrola.es" -H "Referer: https://www.iberdrola.es/" -d '{"dto":{"chargePointTypesCodes":["P","R","I","N"],"socketStatus":[],"advantageous":false,"connectorsType":[],"loadSpeed":[],"latitudeMax":38.7981,"latitudeMin":38.7921,"longitudeMax":0.1822,"longitudeMin":0.1762},"language":"es"}' $B/getListarPuntosRecarga; python3 -c "
+          import json;d=json.load(open('d.txt'));e=d['entidad'][0];print(sorted(e.keys()));print(json.dumps(e)[:1500])"
