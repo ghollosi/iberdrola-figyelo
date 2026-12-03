@@ -1,0 +1,49 @@
+name: Napi ellenőrzés – van-e Iberdrola-adat
+
+# Naponta egyszer (kb. 10:07 spanyol idő) megnézi, kiadja-e újra az Iberdrola az élő töltőadatot.
+# Ha igen: push-értesítést küld, és magától újraindítja a percenkénti figyelőt.
+on:
+  schedule:
+    - cron: "7 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Van-e élő adat?
+        id: chk
+        run: python3 napi_ellenorzes.py
+
+      - name: Figyelő újraindítása és értesítés, ha az adat visszajött
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.chk.outputs.summary }}
+        run: |
+          state=$(gh api repos/${{ github.repository }}/actions/workflows/monitor.yml --jq .state)
+          echo "Figyelő állapota: $state"
+          if [ "$state" != "active" ]; then
+            gh workflow enable monitor.yml -R ${{ github.repository }}
+            gh workflow run monitor.yml -R ${{ github.repository }} -f test=false
+            python3 - <<'PY'
+          import json, os, urllib.request
+          body = {"topic": "gabor-javea-toltes-a1693031",
+                  "title": "✅ Az Iberdrola újra ad töltőadatot",
+                  "message": os.environ["SUMMARY"] + " A percenkénti figyelés újraindult.",
+                  "priority": 4, "tags": ["white_check_mark"],
+                  "click": "shortcuts://run-shortcut?name=Iberdrola"}
+          req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
+                                       headers={"Content-Type": "application/json"}, method="POST")
+          urllib.request.urlopen(req, timeout=15).read()
+          print("Értesítés elküldve.")
+          PY
+          else
+            echo "A figyelő már fut – nincs teendő."
+          fi
