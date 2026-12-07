@@ -132,6 +132,12 @@ def check(target):
         sts = []
     if not sts:  # tartalék: oszlopszintű állapot
         sts = [(cp.get("cpStatus") or {}).get("statusCode", "UNKNOWN") for cp in chosen]
+        # A kikötőnél a 4. oszlop (100890) bal, 1-es csatlakozója rokkanthely. Oszlopszintű adatnál
+        # nem tudjuk, melyik csatlakozó szabad, ezért figyelmeztetünk.
+        if any(cp.get("cpId") == monitor.DISABLED[0] and
+               (cp.get("cpStatus") or {}).get("statusCode") == "AVAILABLE" for cp in chosen):
+            res["megjegyzés"] = ("♿ FIGYELEM: a 4. oszlopon lehet, hogy csak a rokkanthely szabad "
+                                 "– nézd meg az appban! · " + res["megjegyzés"])
     free = sum(1 for s in sts if s == "AVAILABLE")
     res["szabad"], res["összes"] = free, len(sts)
     if free:
