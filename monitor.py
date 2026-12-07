@@ -42,7 +42,7 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 FAIL_RUNS = int(os.environ.get("FAIL_RUNS", "3"))
 STATE_FILE = os.environ.get("STATE_FILE", "state/state.json")
-APP_VERSION = os.environ.get("IBERDROLA_APP_VERSION", "4.36.7")
+APP_VERSION = os.environ.get("IBERDROLA_APP_VERSION", "4.45.0")  # 4.42 alatt a szerver 418-cal elutasít
 WEB = "https://www.iberdrola.es/o/webclipb/iberdrola/puntosrecargacontroller"
 DEVICE_ID = os.environ.get("DEVICE_ID") or secrets.token_hex(8)
 
@@ -77,16 +77,83 @@ def web_headers():
 
 
 # ---------------------------------------------------------------- Iberdrola
+EVA = "https://eva.iberdrola.com/vecomges/api/appchargepoint"
+_app_version = [APP_VERSION]
+
+
+def app_headers(lat, lon, version):
+    return {
+        "Content-Type": "application/json; charset=UTF-8",
+        "Accept": "application/json",
+        "Accept-Language": "es-ES",
+        "Authorization": "",
+        "versionApp": f"ANDROID-{version}",
+        "Plataforma": "Android",
+        "societyId": "1",
+        "deviceid": DEVICE_ID,
+        "deviceModel": "samsung-o1s-SM-G991B",
+        "c-rid": "-".join(secrets.token_hex(n) for n in (3, 2, 2, 2, 5)),
+        "darkMode": "0",
+        "numLat": str(lat),
+        "numLon": str(lon),
+        "User-Agent": f"Iberdrola/{version}/Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B)",
+    }
+
+
+def _bump(version):
+    major, minor, *_ = (int(x) for x in version.split("."))
+    return f"{major}.{minor + 1}.0"
+
+
+def eva_post(path, payload, lat=None, lon=None):
+    """Az Iberdrola app adatforrása. Ha a verziónk elavult (418), feljebb lép (max. 15 lépés)."""
+    lat = CENTER_LAT if lat is None else lat
+    lon = CENTER_LON if lon is None else lon
+    version = _app_version[0]
+    for _ in range(16):
+        try:
+            data = post_json(f"{EVA}/{path}", payload, app_headers(lat, lon, version))
+            if version != _app_version[0]:
+                log(f"App-verzió frissítve: {_app_version[0]} -> {version}")
+                _app_version[0] = version
+            return data
+        except urllib.error.HTTPError as e:
+            if e.code != 418:
+                raise
+            version = _bump(version)
+    raise RuntimeError("Az app-adatforrás minden kipróbált verzióra 418-at ad.")
+
+
+def list_eva(lat, lon, box):
+    payload = {"advantageous": False, "chargePointTypesCodes": [], "connectorsType": [],
+               "favoriteInd": None, "loadSpeed": [], "socketStatus": [],
+               "latitudeMin": lat - box, "latitudeMax": lat + box,
+               "longitudeMin": lon - box, "longitudeMax": lon + box,
+               "parkingRestrictionsList": [], "tagIds": [], "chargerOperator": [], "sites": []}
+    data = eva_post("listChargePoints", payload, lat, lon)
+    return data if isinstance(data, list) else (data.get("entidad") or data.get("data") or [])
+
+
+def list_box(lat, lon, box):
+    """Töltőpontok listája (oszloponkénti állapottal): előbb iberdrola.es, ha az üres, az app adatforrása."""
+    try:
+        payload = {"dto": {
+            "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
+            "advantageous": False, "connectorsType": [], "loadSpeed": [],
+            "latitudeMax": lat + box, "latitudeMin": lat - box,
+            "longitudeMax": lon + box, "longitudeMin": lon - box,
+        }, "language": "es"}
+        items = post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers()).get("entidad") or []
+        if items:
+            return items
+    except Exception:  # noqa: BLE001  (2026-12-02 óta üres választ ad)
+        pass
+    return list_eva(lat, lon, box)
+
+
 def list_web():
-    """iberdrola.es: töltőpontok listája a középpont körüli téglalapban."""
-    payload = {"dto": {
-        "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
-        "advantageous": False, "connectorsType": [], "loadSpeed": [],
-        "latitudeMax": CENTER_LAT + SEARCH_RADIUS, "latitudeMin": CENTER_LAT - SEARCH_RADIUS,
-        "longitudeMax": CENTER_LON + SEARCH_RADIUS, "longitudeMin": CENTER_LON - SEARCH_RADIUS,
-    }, "language": "es"}
-    data = post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers())
-    return data.get("entidad") or []
+    """A figyelt környék töltőpontjai."""
+    return list_box(CENTER_LAT, CENTER_LON, SEARCH_RADIUS)
 
 
 def cp_name(cp):

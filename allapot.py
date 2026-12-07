@@ -20,6 +20,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import naplo
+import monitor
 from monitor import WEB, cp_cupr, cp_name, post_json, web_headers
 
 TZ = ZoneInfo("Europe/Madrid")
@@ -75,13 +76,8 @@ def dist_m(lat1, lon1, lat2, lon2):
 
 
 def list_box(lat, lon):
-    payload = {"dto": {
-        "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
-        "advantageous": False, "connectorsType": [], "loadSpeed": [],
-        "latitudeMax": lat + BOX, "latitudeMin": lat - BOX,
-        "longitudeMax": lon + BOX, "longitudeMin": lon - BOX,
-    }, "language": "es"}
-    return post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers()).get("entidad") or []
+    # iberdrola.es, ha az üres: az Iberdrola app adatforrása (monitor.list_box)
+    return monitor.list_box(lat, lon, BOX)
 
 
 def sockets_of(cupr_ids):
