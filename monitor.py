@@ -279,11 +279,19 @@ def describe(recs, mode, free, total):
                 extra = " ♿ ROKKANTHELY" if (r["cp"], r["socket"]) == DISABLED else ""
                 lines.append(f"• {label(r)}: {side} csatlakozó{extra}")
     else:
-        title = f"⚡ {free} oszlopon van szabad hely – Cristo del Mar"
+        free_cps = [r["cp"] for r in recs if r["status"] == "AVAILABLE"]
+        post4 = DISABLED[0] in free_cps
+        if post4 and len(free_cps) == 1:
+            title = "♿ Csak a 4. oszlopon van hely – lehet, hogy a ROKKANTHELY"
+        elif post4:
+            title = f"⚡ {free} oszlopon van szabad hely (köztük a 4. ♿) – Cristo del Mar"
+        else:
+            title = f"⚡ {free} oszlopon van szabad hely – Cristo del Mar"
         lines.append(f"{free} oszlopon (a 4-ből) van legalább 1 szabad csatlakozó:")
         for r in order:
             if r["status"] == "AVAILABLE":
-                extra = " – ♿ lehet, hogy csak a rokkanthely (1-es) szabad" if r["cp"] == DISABLED[0] else ""
+                extra = (" – ♿ FIGYELEM: lehet, hogy csak a rokkanthely (bal, 1-es) szabad; nézd meg az appban!"
+                         if r["cp"] == DISABLED[0] else "")
                 lines.append(f"• {label(r)}{extra}")
         lines.append("Az Iberdrola most csak oszloponként adja ki az adatot.")
     lines.append(now)

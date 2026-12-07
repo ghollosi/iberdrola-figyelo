@@ -1,6 +1,6 @@
 name: Teszt-értesítés
 
-# Azonnal küld egy teszt push-értesítést (nem vár a futó figyelőre).
+# Azonnal küld egy MINTA push-értesítést a valódi formátumban (nem vár a futó figyelőre).
 on:
   workflow_dispatch:
 
@@ -8,12 +8,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          curl -sf -H "Content-Type: application/json" https://ntfy.sh/ -d '{
-            "topic": "gabor-javea-toltes-a1693031",
-            "title": "⚡ Teszt – Iberdrola figyelő",
-            "message": "Teszt. Koppints rá: az Iberdrola appnak kell megnyílnia.",
-            "priority": 4, "tags": ["zap"],
-            "click": "shortcuts://run-shortcut?name=Iberdrola",
-            "actions": [{"action": "view", "label": "Térkép", "url": "https://maps.google.com/?q=38.7951,0.1792"}]
-          }'
+          python3 - <<'PY'
+          import monitor as m
+          m.NTFY_TOPIC = "gabor-javea-toltes-a1693031"
+          R = lambda cp, cu, st: {"cp": cp, "cupr": cu, "socket": None, "status": st}
+          recs = [R(100889, 104482, "OCCUPIED"), R(100995, 104483, "OCCUPIED"),
+                  R(100997, 104484, "OCCUPIED"), R(100890, 104481, "AVAILABLE")]
+          title, text = m.describe(recs, "post", 1, 4)
+          m.notify("TESZT · " + title, "(Ez csak minta, nem valódi állapot.)\n" + text)
+          PY

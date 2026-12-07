@@ -40,12 +40,12 @@ jobs:
             gh workflow run monitor.yml -R ${{ github.repository }} -f test=false || true
             gh workflow run allapot.yml -R ${{ github.repository }} || true
             python3 - <<'PY'
-          import json, os, urllib.request
-          body = {"topic": "gabor-javea-toltes-a1693031",
-                  "title": "✅ Az Iberdrola újra ad töltőadatot",
-                  "message": os.environ["SUMMARY"] + " A figyelés és a térkép újraindult.",
+          import json, urllib.request
+          msg = json.load(open("napi_uzenet.json", encoding="utf-8"))
+          body = {"topic": "gabor-javea-toltes-a1693031", "title": msg["title"], "message": msg["message"],
                   "priority": 4, "tags": ["white_check_mark"],
-                  "click": "shortcuts://run-shortcut?name=Iberdrola"}
+                  "click": "shortcuts://run-shortcut?name=Iberdrola",
+                  "actions": [{"action": "view", "label": "Térkép", "url": "https://maps.google.com/?q=38.7951,0.1792"}]}
           req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
                                        headers={"Content-Type": "application/json"}, method="POST")
           urllib.request.urlopen(req, timeout=15).read()

@@ -3,6 +3,7 @@
 
 Kimenet (GITHUB_OUTPUT): ok=true/false, mode=socket/post/none, summary=...
 """
+import json
 import os
 
 import monitor as m
@@ -33,6 +34,11 @@ def main():
         kind = "csatlakozónként" if mode == "socket" else "oszloponként"
         summary = f"Az Iberdrola újra ad élő adatot ({kind}). Most {free}/{len(recs)} szabad."
     print(summary)
+    if mode != "none":
+        title, text = m.describe(recs, mode, free, len(recs))
+        with open("napi_uzenet.json", "w", encoding="utf-8") as f:
+            json.dump({"title": "✅ Újra van Iberdrola-adat · " + title,
+                       "message": text + "\nA percenkénti figyelés és a térkép újraindult."}, f, ensure_ascii=False)
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a", encoding="utf-8") as f:
