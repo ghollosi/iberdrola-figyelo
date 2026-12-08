@@ -260,7 +260,7 @@ const LIVE = 'https://ntfy.sh/__LIVE__/json?poll=1&since=30m';
 async function live() {
   try {
     const t = await (await fetch(LIVE, {cache: 'no-store'})).text();
-    const msgs = t.trim().split('\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.event === 'message');
+    const msgs = t.trim().split(String.fromCharCode(10)).filter(Boolean).map(x => JSON.parse(x)).filter(x => x.event === 'message');
     if (!msgs.length) return;
     const p = JSON.parse(msgs[msgs.length - 1].message);
     if (new Date(p.t) <= new Date(cur)) return;
