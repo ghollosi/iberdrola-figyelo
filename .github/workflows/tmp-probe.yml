@@ -1,0 +1,23 @@
+name: tmp-probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY' || true
+          import random, time, monitor as m
+          def show(tag, items):
+              print(tag, ", ".join(f"{c.get('cpId')}={(c.get('cpStatus') or {}).get('statusCode')}" for c in items if "CRISTO" in m.norm(m.cp_name(c))))
+          show("A standard box   ", m.list_eva(m.CENTER_LAT, m.CENTER_LON, m.SEARCH_RADIUS))
+          show("B same again     ", m.list_eva(m.CENTER_LAT, m.CENTER_LON, m.SEARCH_RADIUS))
+          j = random.uniform(-0.0004, 0.0004)
+          show("C jittered box   ", m.list_eva(38.7951 + j, 0.1792 - j, 0.003 + abs(j)))
+          show("D small box      ", m.list_eva(38.79497, 0.17788, 0.0015))
+          import urllib.request, json
+          req = urllib.request.Request(f"{m.EVA}/listChargePoints", data=json.dumps({"advantageous": False, "chargePointTypesCodes": [], "connectorsType": [], "favoriteInd": None, "loadSpeed": [], "socketStatus": [], "latitudeMin": 38.7921, "latitudeMax": 38.7981, "longitudeMin": 0.1762, "longitudeMax": 0.1822, "parkingRestrictionsList": [], "tagIds": [], "chargerOperator": [], "sites": []}).encode(), headers=m.app_headers(38.7951, 0.1792, "4.45.0"), method="POST")
+          with urllib.request.urlopen(req, timeout=20) as r:
+              print("E headers:", {k: v for k, v in r.headers.items() if k.lower() in ("age", "cache-control", "x-cache", "date", "expires", "etag", "last-modified", "server", "x-akamai-transformed", "via")})
+              show("E browser-same box", json.loads(r.read()))
+          PY
