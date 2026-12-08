@@ -204,7 +204,7 @@ li a,.hero a{margin-left:auto;white-space:nowrap;color:#7cd39a;text-decoration:n
 #stat .in{margin-top:10px}
 .leg{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--mute);margin-top:8px}.leg b{width:28px;height:8px;border-radius:2px;display:inline-block;background:linear-gradient(90deg,#e5484d,#f5a524,#22b455)}
 </style></head><body>
-<header><div><h1>⚡ Töltők</h1><p id="upd">Frissítve: __TIME__</p></div><button onclick="location.reload()">Frissítés</button></header>
+<header><div><h1>⚡ Töltők</h1><p id="upd">Frissítve: __TIME__</p></div><button id="refresh" onclick="fresh()">Frissítés</button></header>
 <div id="hero"></div>
 <section id="stat"></section>
 <div id="map"></div>
@@ -270,8 +270,15 @@ D.forEach(r => {
 });
 map.fitBounds(pts, {padding: [24, 24]});
 } else { document.getElementById('map').style.display = 'none'; }
-setTimeout(() => location.reload(), 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - new Date(T) > 7 * 60000) location.reload(); });
+// A GitHub Pages ~10 percig gyorsítótárazza az oldalt, ezért a sima újratöltés régi adatot adhat.
+// Egyedi ?t= paraméterrel mindig a legfrissebb változatot kérjük le.
+function fresh() {
+  const b = document.getElementById('refresh');
+  if (b) { b.textContent = 'Frissítés…'; b.disabled = true; }
+  location.replace(location.pathname + '?t=' + Date.now());
+}
+setTimeout(fresh, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - new Date(T) > 7 * 60000) fresh(); });
 }
 </script></body></html>
 """
