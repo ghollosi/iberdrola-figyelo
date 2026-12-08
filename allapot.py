@@ -95,7 +95,8 @@ def sockets_of(cupr_ids):
 def check(target):
     name, lat, lon, note, name_filter = target
     res = {"név": name, "lat": lat, "lon": lon, "megjegyzés": note,
-           "szabad": None, "összes": None, "állapot": "nincs élő adat", "iberdrola_név": ""}
+           "szabad": None, "összes": None, "állapot": "nincs élő adat", "iberdrola_név": "",
+           "egység": "hely"}
     items = list_box(lat, lon)
     cands = []
     for cp in items:
@@ -131,6 +132,7 @@ def check(target):
         print("   részletes lekérdezés hiba:", e)
         sts = []
     if not sts:  # tartalék: oszlopszintű állapot
+        res["egység"] = "oszlop"
         sts = [(cp.get("cpStatus") or {}).get("statusCode", "UNKNOWN") for cp in chosen]
         # A kikötőnél a 4. oszlop (100890) bal, 1-es csatlakozója rokkanthely. Oszlopszintű adatnál
         # nem tudjuk, melyik csatlakozó szabad, ezért figyelmeztetünk.
@@ -213,7 +215,7 @@ li a,.hero a{margin-left:auto;white-space:nowrap;color:#7cd39a;text-decoration:n
 const D = __DATA__, T = __ISO__;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cnt = r => r.osszes ? r.szabad + '/' + r.osszes : '–';
-const lbl = r => r.allapot === 'nem működik' ? 'nem működik' : r.osszes ? (r.szabad ? r.szabad + ' szabad hely' : 'mind foglalt') : r.allapot;
+const lbl = r => r.allapot === 'nem működik' ? 'nem működik' : r.osszes ? (r.szabad ? (r.egyseg === 'oszlop' ? r.szabad + ' oszlopon van szabad hely (a ' + r.osszes + '-ből)' : r.szabad + ' szabad hely') : 'mind foglalt') : r.allapot;
 const age = Math.round((Date.now() - new Date(T)) / 60000);
 const u = document.getElementById('upd');
 u.textContent = age < 1 ? 'Frissítve: most' : 'Frissítve: ' + age + ' perce';
@@ -250,7 +252,7 @@ function drawStat(i, open) {
     el.querySelectorAll('.hm i.sel').forEach(x => x.classList.remove('sel')); c.classList.add('sel');
     const d = +c.dataset.d, o = +c.dataset.o, p = s.racs[d][o];
     document.getElementById('cell').textContent = NAP[d] + ' ' + o + '–' + (o + 1) + ' óra: ' +
-      (p === null ? 'még nincs elég adat' : 'az idő ' + p + '%-ában volt szabad hely, átlagosan ' + String(s.atlag[d][o]).replace('.', ',') + ' szabad csatlakozó');
+      (p === null ? 'még nincs elég adat' : 'az idő ' + p + '%-ában volt szabad hely, átlagosan ' + String(s.atlag[d][o]).replace('.', ',') + ' szabad csatlakozó/oszlop');
   });
   el.querySelector('details').addEventListener('toggle', e => { try { localStorage.setItem('statOpen', e.target.open ? '1' : '0'); } catch (x) {} });
   const sel = document.getElementById('ssel'); if (sel) sel.onchange = () => drawStat(+sel.value, true);
@@ -294,7 +296,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     feats = []
     for r in rows:
-        cnt = f"{r['szabad']}/{r['összes']} szabad" if r["összes"] else r["állapot"]
+        cnt = (f"{r['szabad']}/{r['összes']} " + ("oszlopon van szabad hely" if r.get("egység") == "oszlop" else "szabad")) if r["összes"] else r["állapot"]
         feats.append({"type": "Feature",
                       "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
                       "properties": {
@@ -319,7 +321,7 @@ def main():
         "|---|---|---|---|---|",
     ]
     for r in rows:
-        cnt = f"**{r['szabad']}/{r['összes']}** {r['állapot']}" if r["összes"] else r["állapot"]
+        cnt = (f"**{r['szabad']}/{r['összes']}** " + ("oszlopon van szabad hely" if r.get("egység") == "oszlop" else r["állapot"])) if r["összes"] else r["állapot"]
         lines.append(f"| {EMOJI[r['állapot']]} | {r['név']} | {cnt} | {r['megjegyzés']} "
                      f"| [megnyit]({gmaps(r)}) |")
     lines += ["", "🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · "
@@ -327,7 +329,7 @@ def main():
               "Forrás: az iberdrola.es töltőtérképének nyilvános adatai."]
     data = [{"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
              "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
-             "szin": COLOR[r["állapot"]], "gmaps": gmaps(r)} for r in rows]
+             "szin": COLOR[r["állapot"]], "gmaps": gmaps(r), "egyseg": r.get("egység", "hely")} for r in rows]
     recs = naplo.update(os.environ.get("NAPLO_IN", "naplo.csv"), f"{OUT}/naplo.csv", now, rows)
     st = naplo.stats(recs, [t[0] for t in TARGETS])
     print(f"Napló: {len(recs)} sor, statisztika {len(st)} töltőre")
