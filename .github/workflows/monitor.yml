@@ -1,14 +1,20 @@
 name: Iberdrola töltő figyelő
 
+# Egyetlen mérés, három felhasználás (ld. fut.py):
+#  - a kikötői töltő percenként (07–23), éjjel kb. 7 percenként
+#  - push-értesítés, élő app-adat (ntfy), és kb. 7 percenként térkép + statisztika az "allapot" ágra
 on:
   schedule:
-    - cron: "*/15 * * * *"   # 15 percenként indul, és ~14 percig percenként figyel
+    - cron: "*/15 * * * *"   # 15 percenként indul, ~14 percig fut
   workflow_dispatch:
     inputs:
       test:
         description: "Teszt-értesítés küldése indításkor"
         type: boolean
-        default: true
+        default: false
+
+permissions:
+  contents: write
 
 concurrency:
   group: iberdrola-monitor
@@ -16,8 +22,9 @@ concurrency:
 
 env:
   NTFY_TOPIC: gabor-javea-toltes-a1693031
+  LIVE_TOPIC: gabor-javea-toltes-a1693031-adat
   NAME_FILTER: CRISTO DEL MAR
-  ACTIVE_HOURS: "07-23"   # ebben az időszakban kérdez le ÉS értesít (Madrid idő); "" = egész nap
+  ACTIVE_HOURS: "07-23"   # ebben az időszakban percenként mér ÉS értesít (Madrid idő); éjjel csak ~7 percenként mér
   POLL_SECONDS: "60"
   LOOP_MINUTES: "14"
 
@@ -35,12 +42,23 @@ jobs:
           key: state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: state-
 
+      - name: Eddigi foglaltsági napló letöltése
+        run: |
+          # Ha az "allapot" ág nem tölthető le, a térképet nem töltjük fel, nehogy elvesszen a napló.
+          if git fetch -q --depth=1 origin allapot; then
+            git show FETCH_HEAD:naplo.csv > naplo.csv 2>/dev/null || rm -f naplo.csv
+            echo "PUBLISH=1" >> "$GITHUB_ENV"
+          else
+            echo "Az allapot ág nem tölthető le – ebben a körben nincs térkép-feltöltés."
+          fi
+
       - name: Figyelés
         env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CUPR_IDS: ${{ vars.CUPR_IDS }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 monitor.py ${{ inputs.test && '--test' || '' }}
+        run: python3 fut.py ${{ inputs.test && '--test' || '' }}
 
       - name: Állapot mentése
         if: always()

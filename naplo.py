@@ -37,13 +37,23 @@ def load(path):
     return out
 
 
-def update(prev_path, out_path, now, rows):
-    """Hozzáfűzi a mostani mintát, kidobja a régieket, elmenti. Visszaadja az összes sort."""
+def update(prev_path, out_path, now, rows, extra=None):
+    """Hozzáfűzi a mostani mintát (és az extra, percenkénti mintákat), kidobja a régieket, elmenti.
+
+    extra: [(idő, töltő-név, szabad, összes), ...] – pl. a kikötő percenkénti mérései.
+    Visszaadja az összes sort."""
     recs = load(prev_path)
     stamp = now.replace(tzinfo=None, second=0, microsecond=0)
     for r in rows:
-        if r.get("összes"):
+        if r.get("összes") and not r.get("_nincs_naplo"):
             recs.append((stamp, slug(r["név"]), int(r["szabad"]), int(r["összes"])))
+    seen = {(x[0], x[1]) for x in recs}
+    for when, name, fr, tot in (extra or []):
+        k = (when.replace(tzinfo=None, second=0, microsecond=0), slug(name))
+        if tot and k not in seen:
+            recs.append((k[0], k[1], int(fr), int(tot)))
+            seen.add(k)
+    recs.sort(key=lambda x: x[0])
     limit = stamp - timedelta(days=KEEP_DAYS)
     recs = [x for x in recs if x[0] >= limit]
     with open(out_path, "w", encoding="utf-8", newline="") as f:

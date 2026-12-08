@@ -136,18 +136,20 @@ def list_eva(lat, lon, box):
 
 def list_box(lat, lon, box):
     """Töltőpontok listája (oszloponkénti állapottal): előbb iberdrola.es, ha az üres, az app adatforrása."""
-    try:
-        payload = {"dto": {
-            "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
-            "advantageous": False, "connectorsType": [], "loadSpeed": [],
-            "latitudeMax": lat + box, "latitudeMin": lat - box,
-            "longitudeMax": lon + box, "longitudeMin": lon - box,
-        }, "language": "es"}
-        items = post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers()).get("entidad") or []
-        if items:
-            return items
-    except Exception:  # noqa: BLE001  (2026-12-02 óta üres választ ad)
-        pass
+    if time.time() >= _web_dead_until["list"]:
+        try:
+            payload = {"dto": {
+                "chargePointTypesCodes": ["P", "R", "I", "N"], "socketStatus": [],
+                "advantageous": False, "connectorsType": [], "loadSpeed": [],
+                "latitudeMax": lat + box, "latitudeMin": lat - box,
+                "longitudeMax": lon + box, "longitudeMin": lon - box,
+            }, "language": "es"}
+            items = post_json(f"{WEB}/getListarPuntosRecarga", payload, web_headers()).get("entidad") or []
+            if items:
+                return items
+        except Exception:  # noqa: BLE001  (2026-12-02 óta üres választ ad)
+            pass
+        _web_dead_until["list"] = time.time() + WEB_RETRY_SECONDS
     return list_eva(lat, lon, box)
 
 
@@ -220,14 +222,20 @@ def socket_status_list(cupr_ids):
     return out
 
 
+_web_dead_until = {"detail": 0.0, "list": 0.0}
+WEB_RETRY_SECONDS = 3600  # az üres iberdrola.es végpontokat óránként egyszer próbáljuk újra
+
+
 def socket_status(cupr_ids):
     """Visszaad: (rekordok, mód), ahol mód 'socket' (csatlakozónként) vagy 'post' (oszloponként)."""
-    try:
-        res = socket_status_web(cupr_ids)
-        if res:
-            return res, "socket"
-    except Exception:  # noqa: BLE001  (a részletes végpont jelenleg nem működik)
-        pass
+    if time.time() >= _web_dead_until["detail"]:
+        try:
+            res = socket_status_web(cupr_ids)
+            if res:
+                return res, "socket"
+        except Exception:  # noqa: BLE001  (a részletes végpont 2026-12-01 óta nem működik)
+            pass
+        _web_dead_until["detail"] = time.time() + WEB_RETRY_SECONDS
     return socket_status_list(cupr_ids), "post"
 
 
@@ -350,6 +358,35 @@ def save_state(state):
 
 
 # ---------------------------------------------------------------- fő ciklus
+def process_reading(state, recs, mode, notify_ok=True):
+    """Egy mérés feldolgozása: napló, push (ha nőtt a szabad helyek száma), állapot mentése."""
+    free = sum(1 for r in recs if r["status"] == "AVAILABLE")
+    total = len(recs)
+    order = sorted(recs, key=lambda r: (POS_BY_CUPR.get(r["cupr"], 9), r["socket"] or ""))
+    codes = ", ".join(f"{POS_BY_CUPR.get(r['cupr'], '?')}/{r['cp']}" + (f"#{r['socket']}" if r["socket"] else "")
+                      + f":{r['status']}" for r in order)
+    log(f"Szabad: {free}/{total} ({mode})  [{codes}]")
+    key = f"free_{mode}"
+    prev = state.get(key)
+    disabled_now = mode == "socket" and any(
+        (r["cp"], r["socket"]) == DISABLED and r["status"] == "AVAILABLE" for r in recs)
+    disabled_new = disabled_now and not state.get("disabled_free")
+    # Értesítés, ha nőtt a szabad helyek száma, vagy felszabadult a rokkanthely
+    if free > 0 and (prev is None or free > prev or disabled_new):
+        if notify_ok and in_active_hours():
+            title, text = describe(recs, mode, free, total)
+            notify(title, text)
+        else:
+            log("Szabad hely van, de csendes időszak – nincs értesítés.")
+    state[key] = free
+    state["disabled_free"] = disabled_now
+    state["mode"] = mode
+    check_mode_change(state, mode)
+    state["updated"] = datetime.now(TZ).isoformat(timespec="seconds")
+    save_state(state)
+    return free, total
+
+
 def main():
     state = load_state()
     ids = CUPR_IDS or state.get("cupr_ids") or []
@@ -378,31 +415,7 @@ def main():
             recs, mode = socket_status(ids)
             errors = 0
             ok_reads += 1
-            free = sum(1 for r in recs if r["status"] == "AVAILABLE")
-            total = len(recs)
-            order = sorted(recs, key=lambda r: (POS_BY_CUPR.get(r["cupr"], 9), r["socket"] or ""))
-            codes = ", ".join(f"{POS_BY_CUPR.get(r['cupr'], '?')}/{r['cp']}" + (f"#{r['socket']}" if r["socket"] else "")
-                              + f":{r['status']}" for r in order)
-            log(f"Szabad: {free}/{total} ({mode})  [{codes}]")
-
-            key = f"free_{mode}"
-            prev = state.get(key)
-            disabled_now = mode == "socket" and any(
-                (r["cp"], r["socket"]) == DISABLED and r["status"] == "AVAILABLE" for r in recs)
-            disabled_new = disabled_now and not state.get("disabled_free")
-            # Értesítés, ha nőtt a szabad helyek száma, vagy felszabadult a rokkanthely
-            if free > 0 and (prev is None or free > prev or disabled_new):
-                if in_active_hours():
-                    title, text = describe(recs, mode, free, total)
-                    notify(title, text)
-                else:
-                    log("Szabad hely van, de csendes időszak – nincs értesítés.")
-            state[key] = free
-            state["disabled_free"] = disabled_now
-            state["mode"] = mode
-            check_mode_change(state, mode)
-            state["updated"] = datetime.now(TZ).isoformat(timespec="seconds")
-            save_state(state)
+            process_reading(state, recs, mode)
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
             errors += 1
             log(f"Lekérdezési hiba ({errors}): {e}")

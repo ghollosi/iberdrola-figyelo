@@ -40,6 +40,7 @@ TARGETS = [
     ("Avenida de Uruguay 1", 38.5391511, -0.1493884, "Benidorm", None),
     ("Ford Benidorm – Iberdrola (La Cala)", 38.5318699, -0.1761333, "Villajoyosa · ingyenesség bizonytalan", None),
 ]
+LIVE_TOPIC = os.environ.get("LIVE_TOPIC", "gabor-javea-toltes-a1693031-adat")  # az app élő adata (ntfy)
 BOX = 0.004        # keresési négyzet fele, fok (~400 m)
 MAX_DIST_M = 250   # ennél messzebbi töltőt nem tekintünk azonosnak
 
@@ -140,6 +141,12 @@ def check(target):
                (cp.get("cpStatus") or {}).get("statusCode") == "AVAILABLE" for cp in chosen):
             res["megjegyzés"] = ("♿ FIGYELEM: a 4. oszlopon lehet, hogy csak a rokkanthely szabad "
                                  "– nézd meg az appban! · " + res["megjegyzés"])
+    apply_status(res, sts)
+    print(f"   → {res['állapot']} {res['szabad']}/{len(sts)}  {sts}")
+    return res
+
+
+def apply_status(res, sts):
     free = sum(1 for s in sts if s == "AVAILABLE")
     res["szabad"], res["összes"] = free, len(sts)
     if free:
@@ -150,8 +157,29 @@ def check(target):
         res["állapot"] = "foglalt"
     else:
         res["állapot"] = "ismeretlen"
-    print(f"   → {res['állapot']} {free}/{len(sts)}  {sts}")
     return res
+
+
+def row_from_recs(target, recs, mode):
+    """A kikötő sora a percenkénti figyelő méréséből (nem kérdezünk le újra)."""
+    name, lat, lon, note, _f = target
+    res = {"név": name, "lat": lat, "lon": lon, "megjegyzés": note, "szabad": None, "összes": None,
+           "állapot": "nincs élő adat", "iberdrola_név": "Parking Santísimo Cristo del Mar 1–4",
+           "egység": "oszlop" if mode == "post" else "hely"}
+    if mode == "post" and any(r["cp"] == monitor.DISABLED[0] and r["status"] == "AVAILABLE" for r in recs):
+        res["megjegyzés"] = ("♿ FIGYELEM: a 4. oszlopon lehet, hogy csak a rokkanthely szabad "
+                             "– nézd meg az appban! · " + note)
+    if mode == "socket" and any((r["cp"], r["socket"]) == monitor.DISABLED and r["status"] == "AVAILABLE"
+                                for r in recs):
+        res["megjegyzés"] = "♿ A rokkanthely (4. oszlop, bal) szabad · " + note
+    return apply_status(res, [r["status"] for r in recs])
+
+
+def app_row(r):
+    """Egy sor az app számára (index.html adatai és az élő frissítés)."""
+    return {"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
+            "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
+            "szin": COLOR[r["állapot"]], "gmaps": gmaps(r), "egyseg": r.get("egység", "hely")}
 
 
 COLOR = {"szabad": "#22b455", "foglalt": "#e5484d", "nem működik": "#f5a524",
@@ -216,12 +244,30 @@ const D = __DATA__, T = __ISO__;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cnt = r => r.osszes ? r.szabad + '/' + r.osszes : '–';
 const lbl = r => r.allapot === 'nem működik' ? 'nem működik' : r.osszes ? (r.szabad ? (r.egyseg === 'oszlop' ? r.szabad + ' oszlopon van szabad hely (a ' + r.osszes + '-ből)' : r.szabad + ' szabad hely') : 'mind foglalt') : r.allapot;
-const age = Math.round((Date.now() - new Date(T)) / 60000);
-const u = document.getElementById('upd');
-u.textContent = age < 1 ? 'Frissítve: most' : 'Frissítve: ' + age + ' perce';
-if (age > 30) u.classList.add('stale');
-const h = D[0];
-document.getElementById('hero').innerHTML = '<div class="hero"><div class="big" style="background:' + h.szin + '">' + esc(cnt(h)) + '</div><div><b>' + esc(h.nev) + '</b><small>' + esc(lbl(h)) + ' · ' + esc(h.hely) + '</small></div><a href="' + esc(h.gmaps) + '">Navigáció</a></div>';
+let cur = T;
+function showAge() {
+  const age = Math.round((Date.now() - new Date(cur)) / 60000);
+  const u = document.getElementById('upd');
+  u.textContent = (age < 1 ? 'Frissítve: most' : 'Frissítve: ' + age + ' perce');
+  u.classList.toggle('stale', age > 30);
+}
+function hero(h) {
+  document.getElementById('hero').innerHTML = '<div class="hero"><div class="big" style="background:' + h.szin + '">' + esc(cnt(h)) + '</div><div><b>' + esc(h.nev) + '</b><small>' + esc(lbl(h)) + ' · ' + esc(h.hely) + '</small></div><a href="' + esc(h.gmaps) + '">Navigáció</a></div>';
+}
+showAge(); hero(D[0]); setInterval(showAge, 30000);
+// Élő adat: a percenkénti figyelő minden mérését egy ntfy-csatornára is elküldi.
+const LIVE = 'https://ntfy.sh/__LIVE__/json?poll=1&since=30m';
+async function live() {
+  try {
+    const t = await (await fetch(LIVE, {cache: 'no-store'})).text();
+    const msgs = t.trim().split('\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.event === 'message');
+    if (!msgs.length) return;
+    const p = JSON.parse(msgs[msgs.length - 1].message);
+    if (new Date(p.t) <= new Date(cur)) return;
+    Object.assign(D[0], p.row); cur = p.t; hero(D[0]); showAge();
+  } catch (e) {}
+}
+live(); setInterval(() => { if (!document.hidden) live(); }, 60000);
 document.getElementById('list').innerHTML = D.slice(1).map(r =>
   '<li><span class="dot" style="background:' + r.szin + '">' + esc(cnt(r)) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(lbl(r)) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '">Navigáció</a></li>').join('');
 const S = __STATS__;
@@ -278,7 +324,7 @@ function fresh() {
   location.replace(location.pathname + '?t=' + Date.now());
 }
 setTimeout(fresh, 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - new Date(T) > 7 * 60000) fresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; live(); if (Date.now() - new Date(T) > 7 * 60000) fresh(); });
 }
 </script></body></html>
 """
@@ -288,10 +334,18 @@ def gmaps(r):
     return f"https://www.google.com/maps/search/?api=1&query={r['lat']},{r['lon']}"
 
 
-def main():
-    now = datetime.now(TZ)
+def main(now=None, cristo_row=None, extra=None):
+    """Elkészíti az out/ mappát. cristo_row: a kikötő sora a percenkénti mérésből (ilyenkor azt
+    nem kérdezzük le újra); extra: percenkénti minták a naplóba [(idő, név, szabad, összes)]."""
+    now = now or datetime.now(TZ)
     rows = []
-    for t in TARGETS:
+    for i, t in enumerate(TARGETS):
+        if i == 0 and cristo_row is not None:
+            row = dict(cristo_row)
+            if extra:
+                row["_nincs_naplo"] = True   # a percenkénti minták mennek a naplóba
+            rows.append(row)
+            continue
         try:
             rows.append(check(t))
         except Exception as e:  # noqa: BLE001
@@ -320,7 +374,7 @@ def main():
     lines = [
         "# ⚡ Ingyenes töltők – élő állapot",
         "",
-        f"**Frissítve: {now:%Y.%m.%d. %H:%M}** (spanyol idő) · kb. 7 percenként frissül",
+        f"**Frissítve: {now:%Y.%m.%d. %H:%M}** (spanyol idő) · kb. 7 percenként frissül (az appban a kikötő percenként)",
         "",
         f"🗺️ **[Színes térkép](https://{REPO.split('/')[0]}.github.io/{REPO.split('/')[1]}/)**",
         "",
@@ -334,13 +388,11 @@ def main():
     lines += ["", "🟢 van szabad hely · 🔴 mind foglalt · 🟠 nem működik · "
               "⚪ nincs élő adat (nem az Iberdrola rendszerében van)", "",
               "Forrás: az iberdrola.es töltőtérképének nyilvános adatai."]
-    data = [{"nev": r["név"], "lat": r["lat"], "lon": r["lon"], "hely": r["megjegyzés"],
-             "allapot": r["állapot"], "szabad": r["szabad"], "osszes": r["összes"],
-             "szin": COLOR[r["állapot"]], "gmaps": gmaps(r), "egyseg": r.get("egység", "hely")} for r in rows]
-    recs = naplo.update(os.environ.get("NAPLO_IN", "naplo.csv"), f"{OUT}/naplo.csv", now, rows)
+    data = [app_row(r) for r in rows]
+    recs = naplo.update(os.environ.get("NAPLO_IN", "naplo.csv"), f"{OUT}/naplo.csv", now, rows, extra)
     st = naplo.stats(recs, [t[0] for t in TARGETS])
     print(f"Napló: {len(recs)} sor, statisztika {len(st)} töltőre")
-    page = (PAGE.replace("__TIME__", f"{now:%H:%M}").replace("__ISO__", json.dumps(now.isoformat()))
+    page = (PAGE.replace("__LIVE__", LIVE_TOPIC).replace("__TIME__", f"{now:%H:%M}").replace("__ISO__", json.dumps(now.isoformat()))
                 .replace("__STATS__", json.dumps(st, ensure_ascii=False).replace("</", "<\\/"))
                 .replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
     with open(f"{OUT}/index.html", "w", encoding="utf-8") as f:
