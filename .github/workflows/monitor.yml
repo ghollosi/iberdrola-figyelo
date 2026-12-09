@@ -27,6 +27,7 @@ env:
   ACTIVE_HOURS: "07-23"   # ebben az időszakban percenként mér ÉS értesít (Madrid idő); éjjel csak ~7 percenként mér
   POLL_SECONDS: "60"
   LOOP_MINUTES: "14"
+  FOCUS_CP: "100889"      # kiemelt oszlop: 1. oszlop (bal szélső), 2026-12-09-én itt áll a kocsi
 
 jobs:
   monitor:

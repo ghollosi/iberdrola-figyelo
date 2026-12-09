@@ -306,6 +306,45 @@ def describe(recs, mode, free, total):
     return title, "\n".join(lines)
 
 
+WORKING = {"AVAILABLE", "OCCUPIED", "RESERVED", "CHARGING"}
+FOCUS_CP = int(os.environ.get("FOCUS_CP", "0") or 0)   # kiemelt oszlop (pl. ahol a kocsi áll)
+
+
+def check_recovered(state, recs, mode, notify_ok=True):
+    """Push, ha egy üzemen kívüli oszlop/csatlakozó újra működik (akkor is, ha foglalt marad).
+    Csendes időszakban a jelzést reggelre tartogatjuk."""
+    prev = state.get("unit_status", {})
+    now_st = {}
+    recovered = list(state.get("pending_recovered", []))
+    for r in recs:
+        k = f"{r['cp']}#{r['socket'] or ''}"
+        now_st[k] = r["status"]
+        if k in prev and prev[k] not in WORKING and r["status"] in WORKING:
+            # ha szabad lett, a "szabad hely" push úgyis szól – külön csak a kiemelt oszlopnál jelzünk
+            if r["status"] != "AVAILABLE" or r["cp"] == FOCUS_CP:
+                recovered.append([r["cp"], r["socket"], r["status"]])
+    state["unit_status"] = now_st
+    if not recovered:
+        state["pending_recovered"] = []
+        return
+    if not (notify_ok and in_active_hours()):
+        state["pending_recovered"] = recovered[-10:]
+        log(f"Újra működik: {recovered} – csendes időszak, reggel szólok.")
+        return
+    state["pending_recovered"] = []
+    lines, focus = [], False
+    for cp, sock, st in recovered:
+        rec = {"cp": cp, "cupr": next((c for p_, c, _n in POSTS if p_ == cp), None), "socket": sock}
+        star = " ★ (kiemelt oszlop)" if cp == FOCUS_CP else ""
+        focus = focus or cp == FOCUS_CP
+        what = "és SZABAD" if st == "AVAILABLE" else "(foglalt – pl. most indulhat a töltés)"
+        lines.append(f"• {label(rec)}{star} újra működik {what}")
+    title = ("🔧 Újra működik a kiemelt oszlop (100889)!" if focus and FOCUS_CP == 100889
+             else "🔧 Újra működik: " + ", ".join(label({"cp": cp, "cupr": next((c for p_, c, _n in POSTS if p_ == cp), None)})
+                                                  for cp, _s, _st in recovered))
+    notify(title, "\n".join(lines) + f"\n({datetime.now(TZ):%H:%M})", priority=5 if focus else 4, tags=("wrench",))
+
+
 MODE_CONFIRM_READS = int(os.environ.get("MODE_CONFIRM_READS", "3"))
 
 
@@ -378,6 +417,7 @@ def process_reading(state, recs, mode, notify_ok=True):
             notify(title, text)
         else:
             log("Szabad hely van, de csendes időszak – nincs értesítés.")
+    check_recovered(state, recs, mode, notify_ok)
     state[key] = free
     state["disabled_free"] = disabled_now
     state["mode"] = mode
