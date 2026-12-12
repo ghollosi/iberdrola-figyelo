@@ -1,0 +1,194 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.1792,
+     38.7951
+    ]
+   },
+   "properties": {
+    "title": "🟢 Parking Santísimo Cristo del Mar (kikötő)",
+    "Állapot": "1/4 oszlopon van szabad hely",
+    "Hely": "♿ FIGYELEM: a 4. oszlopon lehet, hogy csak a rokkanthely szabad – nézd meg az appban! · Jávea · figyelt töltő",
+    "Iberdrola név": "Parking Santísimo Cristo del Mar 1–4",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.7951,0.1792",
+    "marker-color": "#22b455",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.1659292,
+     38.7885055
+    ]
+   },
+   "properties": {
+    "title": "⚪ Parking Portal del Clot",
+    "Állapot": "nincs élő adat",
+    "Hely": "Jávea · parkolás fizetős",
+    "Iberdrola név": "–",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.7885055,0.1659292",
+    "marker-color": "#6b7a70",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.1609423,
+     38.7897733
+    ]
+   },
+   "properties": {
+    "title": "⚪ Parking Plaça de la Constitució",
+    "Állapot": "nincs élő adat",
+    "Hely": "Jávea · parkolás fizetős",
+    "Iberdrola név": "–",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.7897733,0.1609423",
+    "marker-color": "#6b7a70",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.135491,
+     38.68893
+    ]
+   },
+   "properties": {
+    "title": "🟢 Plaza Virgen del Carmen",
+    "Állapot": "1/1 oszlopon van szabad hely",
+    "Hely": "Moraira",
+    "Iberdrola név": "VERGE DEL CARMEN (AYTO MORAIRA) 8-16",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.68893,0.135491",
+    "marker-color": "#22b455",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.1101466,
+     38.6929376
+    ]
+   },
+   "properties": {
+    "title": "⚪ Hotel Swiss Moraira (Tesla)",
+    "Állapot": "nincs élő adat",
+    "Hely": "Moraira · valószínűleg csak vendégeknek",
+    "Iberdrola név": "–",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.6929376,0.1101466",
+    "marker-color": "#6b7a70",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1069748,
+     38.5374321
+    ]
+   },
+   "properties": {
+    "title": "⚪ Racó de Loix egészségház",
+    "Állapot": "nincs élő adat",
+    "Hely": "Benidorm",
+    "Iberdrola név": "–",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.5374321,-0.1069748",
+    "marker-color": "#6b7a70",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1312285,
+     38.5403412
+    ]
+   },
+   "properties": {
+    "title": "🔴 Calle Tomás Ortuño 80",
+    "Állapot": "0/1 oszlopon van szabad hely",
+    "Hely": "Benidorm",
+    "Iberdrola név": "TOMAS ORTUÑO",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.5403412,-0.1312285",
+    "marker-color": "#e5484d",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1493884,
+     38.5391511
+    ]
+   },
+   "properties": {
+    "title": "🔴 Avenida de Uruguay 1",
+    "Állapot": "0/1 oszlopon van szabad hely",
+    "Hely": "Benidorm",
+    "Iberdrola név": "CALLE ARGENTINA",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.5391511,-0.1493884",
+    "marker-color": "#e5484d",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1761333,
+     38.5318699
+    ]
+   },
+   "properties": {
+    "title": "🟢 Ford Benidorm – Iberdrola (La Cala)",
+    "Állapot": "1/1 oszlopon van szabad hely",
+    "Hely": "Villajoyosa · ingyenesség bizonytalan",
+    "Iberdrola név": "Ford Benidorm 3",
+    "Frissítve": "12.12. 14:49",
+    "Google Térkép": "https://www.google.com/maps/search/?api=1&query=38.5318699,-0.1761333",
+    "marker-color": "#22b455",
+    "marker-size": "large",
+    "marker-symbol": "fuel"
+   }
+  }
+ ]
+}
