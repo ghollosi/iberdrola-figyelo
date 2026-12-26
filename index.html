@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Töltők">
+<meta name="theme-color" content="#0f1a14">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Töltők</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--f:-apple-system,system-ui,sans-serif;--bg:#0f1a14;--card:#18251d;--ink:#eef3ef;--mute:#9fb3a6;--free:#22b455;--busy:#e5484d;--out:#f5a524;--none:#6b7a70}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f);padding-bottom:env(safe-area-inset-bottom)}
+header{padding:16px 16px 10px;display:flex;align-items:flex-end;gap:12px}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+header button{margin-left:auto;background:var(--card);color:var(--ink);border:0;border-radius:22px;height:40px;padding:0 16px;font:600 15px var(--f)}
+.hero{margin:4px 12px 12px;padding:16px;border-radius:18px;background:var(--card);display:flex;align-items:center;gap:16px}
+.hero .big{flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 24px/1 var(--f);color:#fff}
+.hero b{display:block;font-size:17px}.hero small{color:var(--mute)}
+#map{height:46vh;min-height:280px;margin:0 12px;border-radius:18px;overflow:hidden}
+ul{list-style:none;margin:0;padding:6px 12px 24px}
+li{display:flex;gap:12px;align-items:center;background:var(--card);margin:8px 0;padding:12px;border-radius:14px}
+.dot{flex:none;width:42px;height:42px;border-radius:50%;color:#fff;font:700 14px var(--f);display:grid;place-items:center}
+li b{display:block;font-size:15px}li small{color:var(--mute);font-size:13px}
+li a,.hero a{margin-left:auto;white-space:nowrap;color:#7cd39a;text-decoration:none;font-weight:600;padding:10px 4px}
+.pin{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0008;color:#fff;font:700 13px system-ui;display:grid;place-items:center}
+.stale{color:var(--out)}
+#stat{margin:0 12px 12px;padding:14px;border-radius:18px;background:var(--card)}
+#stat h2{margin:0 0 2px;font-size:17px}#stat .sub{margin:0 0 10px;font-size:13px;color:var(--mute)}
+#stat select{width:100%;margin:0 0 10px;background:var(--bg);color:var(--ink);border:1px solid #2c3d32;border-radius:10px;height:38px;padding:0 8px;font:15px var(--f)}
+.hm{display:grid;grid-template-columns:26px repeat(24,1fr);gap:2px;font-size:10px;color:var(--mute)}
+.hm i{height:18px;border-radius:3px;background:#26332b;cursor:pointer}.hm i.sel{outline:2px solid #fff}
+.hm span{text-align:center;line-height:18px}
+#cell{min-height:20px;margin:8px 0 0;font-size:13px}
+.best{margin:4px 0 0;padding:0;font-size:14px}.best li{background:none;margin:0;padding:3px 0;display:block}.best li b{display:inline}
+#stat summary{cursor:pointer;list-style:none}#stat summary::-webkit-details-marker{display:none}#stat summary small{display:block;color:var(--mute);font-size:13px}#stat summary::after{content:'▾';float:right;margin-top:-34px;color:var(--mute)}#stat details[open] summary::after{content:'▴'}
+#stat .in{margin-top:10px}
+.leg{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--mute);margin-top:8px}.leg b{width:28px;height:8px;border-radius:2px;display:inline-block;background:linear-gradient(90deg,#e5484d,#f5a524,#22b455)}
+</style></head><body>
+<header><div><h1>⚡ Töltők</h1><p id="upd">Frissítve: 13:26</p></div><button id="refresh" onclick="fresh()">Frissítés</button></header>
+<div id="hero"></div>
+<section id="stat"></section>
+<div id="map"></div>
+<ul id="list"></ul>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const D = [{"nev": "Parking Santísimo Cristo del Mar (kikötő)", "lat": 38.7951, "lon": 0.1792, "hely": "♿ FIGYELEM: a 4. oszlopon lehet, hogy csak a rokkanthely szabad – nézd meg az appban! · Jávea · figyelt töltő", "allapot": "szabad", "szabad": 1, "osszes": 4, "szin": "#22b455", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.7951,0.1792", "egyseg": "oszlop"}, {"nev": "Parking Portal del Clot", "lat": 38.7885055, "lon": 0.1659292, "hely": "Jávea · parkolás fizetős", "allapot": "nincs élő adat", "szabad": null, "osszes": null, "szin": "#6b7a70", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.7885055,0.1659292", "egyseg": "hely"}, {"nev": "Parking Plaça de la Constitució", "lat": 38.7897733, "lon": 0.1609423, "hely": "Jávea · parkolás fizetős", "allapot": "nincs élő adat", "szabad": null, "osszes": null, "szin": "#6b7a70", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.7897733,0.1609423", "egyseg": "hely"}, {"nev": "Plaza Virgen del Carmen", "lat": 38.68893, "lon": 0.135491, "hely": "Moraira", "allapot": "foglalt", "szabad": 0, "osszes": 1, "szin": "#e5484d", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.68893,0.135491", "egyseg": "oszlop"}, {"nev": "Hotel Swiss Moraira (Tesla)", "lat": 38.6929376, "lon": 0.1101466, "hely": "Moraira · valószínűleg csak vendégeknek", "allapot": "nincs élő adat", "szabad": null, "osszes": null, "szin": "#6b7a70", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.6929376,0.1101466", "egyseg": "hely"}, {"nev": "Racó de Loix egészségház", "lat": 38.5374321, "lon": -0.1069748, "hely": "Benidorm", "allapot": "nincs élő adat", "szabad": null, "osszes": null, "szin": "#6b7a70", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.5374321,-0.1069748", "egyseg": "hely"}, {"nev": "Calle Tomás Ortuño 80", "lat": 38.5403412, "lon": -0.1312285, "hely": "Benidorm", "allapot": "foglalt", "szabad": 0, "osszes": 1, "szin": "#e5484d", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.5403412,-0.1312285", "egyseg": "oszlop"}, {"nev": "Avenida de Uruguay 1", "lat": 38.5391511, "lon": -0.1493884, "hely": "Benidorm", "allapot": "foglalt", "szabad": 0, "osszes": 1, "szin": "#e5484d", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.5391511,-0.1493884", "egyseg": "oszlop"}, {"nev": "Ford Benidorm – Iberdrola (La Cala)", "lat": 38.5318699, "lon": -0.1761333, "hely": "Villajoyosa · ingyenesség bizonytalan", "allapot": "szabad", "szabad": 1, "osszes": 1, "szin": "#22b455", "gmaps": "https://www.google.com/maps/search/?api=1&query=38.5318699,-0.1761333", "egyseg": "oszlop"}], T = "2026-12-26T13:26:35.743121+01:00";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cnt = r => r.osszes ? r.szabad + '/' + r.osszes : '–';
+const lbl = r => r.allapot === 'nem működik' ? 'nem működik' : r.osszes ? (r.szabad ? (r.egyseg === 'oszlop' ? r.szabad + ' oszlopon van szabad hely (a ' + r.osszes + '-ből)' : r.szabad + ' szabad hely') : 'mind foglalt') : r.allapot;
+let cur = T;
+function showAge() {
+  const age = Math.round((Date.now() - new Date(cur)) / 60000);
+  const u = document.getElementById('upd');
+  u.textContent = (age < 1 ? 'Frissítve: most' : 'Frissítve: ' + age + ' perce');
+  u.classList.toggle('stale', age > 30);
+}
+function hero(h) {
+  document.getElementById('hero').innerHTML = '<div class="hero"><div class="big" style="background:' + h.szin + '">' + esc(cnt(h)) + '</div><div><b>' + esc(h.nev) + '</b><small>' + esc(lbl(h)) + ' · ' + esc(h.hely) + '</small></div><a href="' + esc(h.gmaps) + '">Navigáció</a></div>';
+}
+showAge(); hero(D[0]); setInterval(showAge, 30000);
+// Élő adat: a percenkénti figyelő minden mérését egy ntfy-csatornára is elküldi.
+const LIVE = 'https://ntfy.sh/gabor-javea-toltes-a1693031-adat/json?poll=1&since=30m';
+async function live() {
+  try {
+    const t = await (await fetch(LIVE, {cache: 'no-store'})).text();
+    const msgs = t.trim().split(String.fromCharCode(10)).filter(Boolean).map(x => JSON.parse(x)).filter(x => x.event === 'message');
+    if (!msgs.length) return;
+    const p = JSON.parse(msgs[msgs.length - 1].message);
+    if (new Date(p.t) <= new Date(cur)) return;
+    Object.assign(D[0], p.row); cur = p.t; hero(D[0]); showAge();
+  } catch (e) {}
+}
+live(); setInterval(() => { if (!document.hidden) live(); }, 60000);
+document.getElementById('list').innerHTML = D.slice(1).map(r =>
+  '<li><span class="dot" style="background:' + r.szin + '">' + esc(cnt(r)) + '</span><span><b>' + esc(r.nev) + '</b><small>' + esc(lbl(r)) + ' · ' + esc(r.hely) + '</small></span><a href="' + esc(r.gmaps) + '">Navigáció</a></li>').join('');
+const S = [{"nev": "Parking Santísimo Cristo del Mar (kikötő)", "kulcs": "parking-santisimo-cristo-del-mar-kikoto", "napok": 24, "mintak": 17384, "tol": "2026.11.29.", "racs": [[62, 55, 70, 65, 62, 65, 76, 81, 100, 100, 100, 66, 94, 92, 100, 100, 97, 96, 91, 86, 85, 59, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 97, 97, 97, 78, 81, 39, 49, 61, 74, 19, 26, 57, 50, 80, 100, 100], [100, 100, 100, 100, 100, 100, 97, 75, 55, 72, 48, 81, 70, 45, 100, 98, 57, 46, 29, 92, 81, 64, 65, 96], [96, 75, 70, 73, 67, 62, 72, 37, 70, 36, 29, 43, 74, 100, 94, 90, 81, 72, 67, 94, 77, 89, 88, 92], [100, 100, 100, 100, 100, 100, 100, 95, 99, 69, 81, 78, 36, 33, 68, 51, 44, 35, 18, 53, 66, 73, 76, 75], [100, 100, 100, 100, 100, 100, 67, 72, 79, 80, 91, 69, 95, 83, 62, 50, 100, 53, 32, 7, 53, 70, 77, 100], [100, 100, 100, 100, 100, 100, 94, 56, 56, 96, 65, 94, 94, 95, 77, 51, 75, 68, 94, 56, 48, 56, 62, 50]], "atlag": [[1.8, 1.4, 1.6, 1.6, 1.3, 1.5, 1.8, 1.6, 2.6, 1.2, 1.0, 0.7, 1.0, 1.0, 2.1, 3.0, 2.5, 2.7, 2.1, 2.0, 2.0, 1.5, 2.0, 2.1], [2.3, 2.5, 2.4, 2.5, 2.5, 2.4, 2.5, 2.4, 2.1, 2.3, 2.0, 1.1, 0.9, 0.5, 0.8, 0.6, 1.1, 0.2, 0.3, 0.6, 0.7, 1.1, 1.7, 2.5], [2.6, 2.6, 2.7, 2.7, 2.8, 2.5, 2.4, 2.2, 1.1, 1.0, 1.0, 1.2, 1.2, 0.5, 1.9, 2.2, 1.1, 0.6, 0.3, 1.4, 1.3, 1.3, 1.0, 1.1], [1.2, 1.1, 1.0, 0.8, 0.7, 0.9, 1.3, 1.1, 1.6, 0.4, 0.3, 0.7, 1.5, 2.1, 1.4, 2.0, 1.7, 1.7, 2.0, 1.1, 0.9, 1.1, 1.5, 1.6], [1.7, 1.9, 2.0, 1.7, 1.6, 1.6, 2.1, 1.5, 1.6, 1.0, 1.0, 1.3, 0.6, 0.4, 1.0, 0.8, 0.4, 0.4, 0.2, 1.0, 1.4, 1.3, 1.3, 0.8], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.7, 1.0, 1.5, 1.7, 1.9, 2.0, 1.7, 1.6, 1.1, 0.5, 1.3, 0.5, 0.3, 0.1, 1.5, 1.3, 0.8, 1.6], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9, 1.3, 1.4, 1.3, 0.8, 0.9, 1.1, 1.4, 0.9, 0.6, 1.0, 0.7, 1.2, 1.6, 1.9, 2.0, 2.0, 1.5]]}, {"nev": "Plaza Virgen del Carmen", "kulcs": "plaza-virgen-del-carmen", "napok": 24, "mintak": 4018, "tol": "2026.11.29.", "racs": [[38, 55, 70, 65, 62, 65, 68, 46, 68, 40, 4, 36, 46, 36, 38, 38, 56, 34, 12, 47, 29, 0, 31, 9], [0, 0, 0, 0, 0, 0, 3, 27, 47, 28, 32, 35, 24, 4, 30, 34, 47, 43, 25, 24, 9, 3, 12, 38], [50, 74, 70, 74, 72, 84, 100, 88, 53, 0, 24, 12, 33, 0, 43, 29, 21, 12, 8, 0, 4, 25, 67, 33], [33, 25, 17, 0, 0, 0, 0, 0, 30, 46, 4, 25, 33, 23, 25, 33, 58, 4, 33, 35, 4, 4, 21, 46], [33, 40, 33, 33, 33, 40, 67, 70, 62, 12, 42, 29, 12, 30, 26, 4, 12, 42, 29, 12, 12, 29, 4, 8], [0, 0, 0, 0, 0, 0, 0, 0, 4, 38, 67, 29, 29, 42, 29, 50, 100, 88, 0, 44, 19, 0, 6, 0], [0, 67, 100, 100, 56, 53, 6, 0, 0, 12, 74, 59, 67, 26, 36, 29, 0, 0, 33, 0, 21, 33, 54, 33]], "atlag": [[0.4, 0.5, 0.7, 0.7, 0.6, 0.7, 0.7, 0.5, 0.7, 0.4, 0.0, 0.4, 0.5, 0.4, 0.4, 0.4, 0.7, 0.3, 0.1, 0.5, 0.3, 0.0, 0.4, 0.1], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.5, 0.3, 0.3, 0.4, 0.2, 0.0, 0.3, 0.3, 0.5, 0.4, 0.2, 0.2, 0.1, 0.0, 0.1, 0.4], [0.5, 0.7, 0.7, 0.7, 0.7, 0.8, 1.0, 0.9, 0.5, 0.0, 0.2, 0.1, 0.3, 0.0, 0.4, 0.3, 0.2, 0.1, 0.1, 0.0, 0.0, 0.2, 0.7, 0.3], [0.3, 0.2, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.5, 0.0, 0.2, 0.3, 0.2, 0.2, 0.3, 0.6, 0.0, 0.3, 0.3, 0.0, 0.0, 0.2, 0.5], [0.3, 0.4, 0.3, 0.3, 0.3, 0.4, 0.7, 0.7, 0.6, 0.1, 0.4, 0.3, 0.1, 0.3, 0.3, 0.0, 0.1, 0.4, 0.3, 0.1, 0.1, 0.3, 0.0, 0.1], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.7, 0.3, 0.3, 0.4, 0.3, 0.5, 1.0, 0.9, 0.0, 0.4, 0.2, 0.0, 0.1, 0.0], [0.0, 0.7, 1.0, 1.0, 0.6, 0.5, 0.1, 0.0, 0.0, 0.1, 0.7, 0.6, 0.7, 0.3, 0.6, 0.5, 0.0, 0.0, 0.3, 0.0, 0.2, 0.3, 0.5, 0.3]]}, {"nev": "Calle Tomás Ortuño 80", "kulcs": "calle-tomas-ortuno-80", "napok": 24, "mintak": 4017, "tol": "2026.11.29.", "racs": [[38, 64, 30, 30, 24, 65, 64, 62, 5, 5, 25, 0, 12, 5, 12, 7, 19, 50, 25, 3, 14, 31, 34, 44], [25, 35, 29, 48, 57, 68, 50, 45, 17, 0, 6, 19, 15, 16, 18, 16, 47, 40, 19, 21, 39, 22, 0, 0], [13, 26, 43, 48, 45, 61, 31, 33, 20, 0, 0, 17, 12, 17, 35, 8, 25, 0, 8, 4, 38, 42, 0, 21], [54, 62, 65, 64, 67, 67, 68, 80, 43, 42, 17, 17, 21, 5, 8, 17, 12, 4, 58, 39, 28, 4, 0, 42], [67, 80, 71, 75, 100, 100, 71, 65, 29, 0, 17, 0, 4, 22, 17, 29, 17, 8, 25, 8, 42, 46, 12, 0], [17, 38, 30, 35, 32, 33, 33, 36, 25, 42, 25, 29, 33, 16, 0, 0, 38, 12, 0, 19, 31, 31, 81, 50], [50, 67, 53, 53, 50, 47, 81, 100, 100, 88, 42, 59, 17, 13, 4, 21, 21, 8, 12, 46, 12, 0, 0, 12]], "atlag": [[0.4, 0.6, 0.3, 0.3, 0.2, 0.7, 0.6, 0.6, 0.0, 0.1, 0.2, 0.0, 0.1, 0.0, 0.2, 0.1, 0.2, 0.5, 0.2, 0.0, 0.1, 0.3, 0.3, 0.4], [0.2, 0.4, 0.3, 0.5, 0.6, 0.7, 0.5, 0.5, 0.2, 0.0, 0.1, 0.2, 0.2, 0.2, 0.2, 0.2, 0.5, 0.4, 0.2, 0.2, 0.4, 0.2, 0.0, 0.0], [0.1, 0.3, 0.4, 0.5, 0.4, 0.6, 0.3, 0.3, 0.2, 0.0, 0.0, 0.2, 0.1, 0.2, 0.3, 0.1, 0.2, 0.0, 0.1, 0.0, 0.4, 0.4, 0.0, 0.2], [0.5, 0.6, 0.7, 0.6, 0.7, 0.7, 0.7, 0.8, 0.4, 0.4, 0.2, 0.2, 0.2, 0.0, 0.1, 0.2, 0.1, 0.0, 0.6, 0.4, 0.3, 0.0, 0.0, 0.4], [0.7, 0.8, 0.7, 0.8, 1.0, 1.0, 0.7, 0.7, 0.3, 0.0, 0.2, 0.0, 0.0, 0.2, 0.2, 0.3, 0.2, 0.1, 0.2, 0.1, 0.4, 0.5, 0.1, 0.0], [0.2, 0.4, 0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.2, 0.4, 0.2, 0.3, 0.3, 0.2, 0.0, 0.0, 0.4, 0.1, 0.0, 0.2, 0.3, 0.3, 0.8, 0.5], [0.5, 0.7, 0.5, 0.5, 0.5, 0.5, 0.8, 1.0, 1.0, 0.9, 0.4, 0.6, 0.2, 0.1, 0.0, 0.2, 0.2, 0.1, 0.2, 0.6, 0.1, 0.0, 0.0, 0.1]]}, {"nev": "Avenida de Uruguay 1", "kulcs": "avenida-de-uruguay-1", "napok": 24, "mintak": 4018, "tol": "2026.11.29.", "racs": [[38, 45, 30, 35, 38, 35, 32, 46, 41, 10, 0, 32, 12, 14, 25, 0, 9, 9, 0, 3, 4, 9, 25, 50], [31, 18, 43, 48, 47, 45, 41, 18, 53, 7, 6, 19, 12, 0, 18, 34, 38, 20, 3, 0, 30, 19, 9, 25], [28, 32, 10, 0, 21, 45, 44, 33, 53, 42, 52, 0, 0, 26, 43, 12, 4, 29, 42, 12, 4, 8, 12, 33], [33, 38, 30, 0, 0, 8, 24, 15, 26, 21, 39, 12, 17, 5, 17, 29, 4, 0, 12, 26, 40, 33, 17, 4], [38, 60, 46, 33, 33, 32, 0, 0, 67, 46, 4, 12, 42, 39, 30, 33, 0, 8, 0, 12, 8, 17, 33, 62], [42, 38, 30, 35, 32, 58, 50, 36, 12, 29, 0, 12, 25, 21, 35, 0, 38, 19, 6, 0, 12, 31, 62, 0], [19, 0, 0, 33, 50, 47, 50, 7, 25, 31, 26, 14, 0, 0, 4, 4, 29, 54, 8, 4, 4, 25, 62, 50]], "atlag": [[0.4, 0.5, 0.3, 0.3, 0.4, 0.3, 0.3, 0.5, 0.4, 0.1, 0.0, 0.3, 0.1, 0.1, 0.2, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0, 0.1, 0.2, 0.5], [0.3, 0.2, 0.4, 0.5, 0.5, 0.5, 0.4, 0.2, 0.5, 0.1, 0.1, 0.2, 0.1, 0.0, 0.2, 0.3, 0.4, 0.2, 0.0, 0.0, 0.3, 0.2, 0.1, 0.2], [0.3, 0.3, 0.1, 0.0, 0.2, 0.5, 0.4, 0.3, 0.5, 0.4, 0.5, 0.0, 0.0, 0.3, 0.4, 0.1, 0.0, 0.3, 0.4, 0.1, 0.0, 0.1, 0.1, 0.3], [0.3, 0.4, 0.3, 0.0, 0.0, 0.1, 0.2, 0.1, 0.3, 0.2, 0.4, 0.1, 0.2, 0.0, 0.2, 0.3, 0.0, 0.0, 0.1, 0.3, 0.4, 0.3, 0.2, 0.0], [0.4, 0.6, 0.5, 0.3, 0.3, 0.3, 0.0, 0.0, 0.7, 0.5, 0.0, 0.1, 0.4, 0.4, 0.3, 0.3, 0.0, 0.1, 0.0, 0.1, 0.1, 0.2, 0.3, 0.6], [0.4, 0.4, 0.3, 0.3, 0.3, 0.6, 0.5, 0.4, 0.1, 0.3, 0.0, 0.1, 0.2, 0.2, 0.4, 0.0, 0.4, 0.2, 0.1, 0.0, 0.1, 0.3, 0.6, 0.0], [0.2, 0.0, 0.0, 0.3, 0.5, 0.5, 0.5, 0.1, 0.2, 0.3, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.3, 0.5, 0.1, 0.0, 0.0, 0.2, 0.6, 0.5]]}, {"nev": "Ford Benidorm – Iberdrola (La Cala)", "kulcs": "ford-benidorm-iberdrola-la-cala", "napok": 24, "mintak": 4018, "tol": "2026.11.29.", "racs": [[100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 94, 75, 88, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 96, 100, 100, 100, 96, 83, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]], "atlag": [[1.2, 1.3, 1.4, 1.3, 1.4, 1.3, 1.3, 1.3, 1.4, 1.3, 1.3, 1.3, 1.3, 1.4, 1.3, 1.2, 1.2, 1.2, 1.2, 1.2, 1.3, 1.2, 1.2, 1.2], [1.2, 1.1, 1.2, 1.2, 1.2, 1.2, 1.2, 1.1, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3]]}];
+const NAP = ['hétfő','kedd','szerda','csütörtök','péntek','szombat','vasárnap'], RN = ['H','K','Sze','Cs','P','Szo','V'];
+const col = p => p === null ? '#26332b' : 'hsl(' + Math.round(p * 1.3) + ',65%,' + (38 + p / 10) + '%)';
+function drawStat(i, open) {
+  const s = S[i], el = document.getElementById('stat');
+  const best = [];
+  s.racs.forEach((row, d) => row.forEach((p, o) => { if (p !== null && o >= 7 && o <= 22) best.push([p, s.atlag[d][o], d, o]); }));
+  best.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const fmt = b => NAP[b[2]] + ' ' + b[3] + '–' + (b[3] + 1) + ' óra';
+  let h = '<details' + (open ? ' open' : '') + '><summary><h2>Mikor érdemes menni?</h2><small>' +
+    (s.napok < 7 ? 'Még gyűlik az adat (' + s.napok + ' nap)' : 'Legjobb: ' + (best.length ? fmt(best[0]) + ' (' + best[0][0] + '%)' : '–')) + '</small></summary><div class="in">' +
+    '<p class="sub">Az idő hány százalékában volt legalább 1 szabad hely · ' +
+    (s.napok < 7 ? '1–2 hét adat után lesz megbízható' : s.napok + ' nap adata, ' + s.tol + ' óta') + '</p>';
+  if (S.length > 1) h += '<select id="ssel">' + S.map((x, j) => '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + esc(x.nev) + '</option>').join('') + '</select>';
+  h += '<div class="hm"><span></span>';
+  for (let o = 0; o < 24; o++) h += '<span>' + (o % 3 ? '' : o) + '</span>';
+  s.racs.forEach((row, d) => {
+    h += '<span>' + RN[d] + '</span>';
+    row.forEach((p, o) => { h += '<i data-d="' + d + '" data-o="' + o + '" style="background:' + col(p) + '"></i>'; });
+  });
+  h += '</div><div class="leg">ritkán van hely <b></b> szinte mindig van hely</div><div id="cell">Koppints egy négyzetre a részletekért.</div>';
+  if (best.length) h += '<b style="display:block;margin-top:10px;font-size:14px">Legjobb időpontok (7–23 óra között)</b><ul class="best">' +
+    best.slice(0, 5).map(b => '<li>' + fmt(b) + ': <b>' + b[0] + '%</b></li>').join('') + '</ul>';
+  el.innerHTML = h + '</div></details>';
+  el.querySelectorAll('.hm i').forEach(c => c.onclick = () => {
+    el.querySelectorAll('.hm i.sel').forEach(x => x.classList.remove('sel')); c.classList.add('sel');
+    const d = +c.dataset.d, o = +c.dataset.o, p = s.racs[d][o];
+    document.getElementById('cell').textContent = NAP[d] + ' ' + o + '–' + (o + 1) + ' óra: ' +
+      (p === null ? 'még nincs elég adat' : 'az idő ' + p + '%-ában volt szabad hely, átlagosan ' + String(s.atlag[d][o]).replace('.', ',') + ' szabad csatlakozó/oszlop');
+  });
+  el.querySelector('details').addEventListener('toggle', e => { try { localStorage.setItem('statOpen', e.target.open ? '1' : '0'); } catch (x) {} });
+  const sel = document.getElementById('ssel'); if (sel) sel.onchange = () => drawStat(+sel.value, true);
+}
+let wasOpen = false; try { wasOpen = localStorage.getItem('statOpen') === '1'; } catch (e) {}
+if (S.length) drawStat(0, wasOpen); else document.getElementById('stat').style.display = 'none';
+if (window.L) {
+const map = L.map('map', {zoomControl: false});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+const pts = [];
+D.forEach(r => {
+  const icon = L.divIcon({className: '', html: '<div class="pin" style="background:' + r.szin + '">' + esc(r.osszes ? r.szabad : '?') + '</div>', iconSize: [32, 32], iconAnchor: [16, 16]});
+  L.marker([r.lat, r.lon], {icon}).addTo(map).bindPopup('<b>' + esc(r.nev) + '</b><br>' + esc(lbl(r)) + '<br><small>' + esc(r.hely) + '</small><br><a href="' + esc(r.gmaps) + '">Navigáció →</a>');
+  pts.push([r.lat, r.lon]);
+});
+map.fitBounds(pts, {padding: [24, 24]});
+} else { document.getElementById('map').style.display = 'none'; }
+// A GitHub Pages ~10 percig gyorsítótárazza az oldalt, ezért a sima újratöltés régi adatot adhat.
+// Egyedi ?t= paraméterrel mindig a legfrissebb változatot kérjük le.
+function fresh() {
+  const b = document.getElementById('refresh');
+  if (b) { b.textContent = 'Frissítés…'; b.disabled = true; }
+  location.replace(location.pathname + '?t=' + Date.now());
+}
+setTimeout(fresh, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; live(); if (Date.now() - new Date(T) > 7 * 60000) fresh(); });
+}
+</script></body></html>
